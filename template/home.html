@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WaypointGO | Every journey starts at a waypoint</title>
   <link rel="icon" href="../assets/logo-mark.png">
-  <link rel="stylesheet" href="../design/home.css">
+  <link rel="stylesheet" href="../design/home.css?v=4">
+  <link rel="stylesheet" href="../design/login-modal.css?v=4">
 </head>
 <body>
 
@@ -20,6 +21,10 @@
         <a href="#faqs">FAQs</a>
       </nav>
       <a class="nav-cta" href="#nations">Go to Expedition</a>
+      <button class="nav-signin" type="button" data-login-open data-auth="guest">Sign In</button>
+      <a class="nav-profile" href="profile.html" data-auth="user" aria-label="Profile (my bookings)" title="My bookings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.2a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2zm0 2.3c-4.1 0-7.8 2.1-7.8 5.2 0 .9.7 1.3 1.5 1.3h12.6c.8 0 1.5-.4 1.5-1.3 0-3.1-3.7-5.2-7.8-5.2z"/></svg>
+      </a>
       <label class="paimon-btn" for="menu-main"><img src="../assets/paimon.png" alt="Menu"></label>
       <label class="menu-backdrop" for="menu-main"></label>
       <nav class="menu" aria-label="Page menu">
@@ -93,17 +98,18 @@
             <ul class="combo__list" id="s-dest-list" role="listbox" hidden></ul>
           </div>
         </div>
-        <div class="search__field"><label for="s-in">Departure / Check-in</label><input id="s-in" name="depart" type="date"></div>
-        <div class="search__field"><label for="s-out">Return / Check-out</label><input id="s-out" name="ret" type="date"></div>
-        <div class="search__field"><label for="s-trav">Travelers</label>
-          <div class="combo">
-            <input id="s-trav" name="travelers" type="text" inputmode="numeric" role="combobox" aria-expanded="false" aria-controls="s-trav-list" autocomplete="off" value="2 Travelers">
-            <button class="combo__btn" type="button" tabindex="-1" aria-label="Show traveler options"></button>
-            <ul class="combo__list" id="s-trav-list" role="listbox" hidden></ul>
+        <div class="search__field"><label for="s-in">Departure / Check-in</label>
+          <div class="dpick">
+            <input id="s-in" name="depart" type="text" placeholder="MM/DD/YYYY" readonly autocomplete="off" aria-haspopup="dialog" aria-expanded="false">
+            <button class="dpick__btn" type="button" tabindex="-1" aria-label="Open departure calendar"></button>
+            <div class="dpick__pop" id="s-dpick" role="dialog" aria-label="Select departure date" hidden></div>
           </div>
         </div>
+        <div class="search__field"><label for="s-out">Return / Check-out</label><input id="s-out" name="ret" type="text" placeholder="MM/DD/YYYY" readonly autocomplete="off"></div>
+        <div class="search__field"><label for="s-trav">Travelers</label>
+          <input id="s-trav" name="travelers" type="text" readonly autocomplete="off" value="Select a date">
+        </div>
         <p class="search__error" id="s-error" aria-live="polite"></p>
-        <button class="search__btn" type="submit">Check Availability</button>
       </form>
     </div>
 
@@ -329,5 +335,6 @@
   </dialog>
 
   <script src="../script/home.js"></script>
+  <script src="../script/login-modal.js?v=4"></script>
 </body>
 </html>

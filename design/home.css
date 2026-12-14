@@ -27,7 +27,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 84px; }   /* anchor targets stop below the sticky nav */
+html { scroll-behavior: smooth; scroll-padding-top: 0; }   /* nav links land the panel flush with the top of the screen (no sliver of the previous panel); each panel has its own top padding to clear the fixed navbar */
 body {
   margin: 0;
   background: var(--slate);
@@ -70,7 +70,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   height: 100vh;
   height: 100svh;          /* full screen, same as the nation pages */
   min-height: 614px;
-  overflow: hidden;
+  overflow: hidden; overflow: clip;   /* clip = same look, but does not become the scroller (the button hand-off below needs the page scroll) */
   background: url("../assets/main hero section v2.png") center / cover no-repeat;   /* overlay is baked into the image */
 }
 
@@ -121,7 +121,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 }
 /* "Go to Expedition" in the bar: same ornate plate as .btn, hidden until the hero is behind the navbar */
 .nav-cta {
-  position: absolute; right: 40px; top: 14px; width: 270px; height: 56px;
+  position: absolute; right: 168px; top: 14px; width: 270px; height: 56px;
   display: inline-flex; align-items: center; justify-content: center;
   background: url("../assets/button-blank.png") center / 100% 100% no-repeat;
   font-family: var(--font-ui); font-weight: 700; font-size: 19px; color: #3b4a68;
@@ -133,6 +133,42 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   filter: brightness(1.12) saturate(1.1) drop-shadow(0 0 10px rgba(220, 192, 138, .75)) drop-shadow(0 6px 14px rgba(0, 0, 0, .35));
 }
 .nav-cta:active { transform: scale(.98); transition-duration: .08s; }
+
+/* "Sign In" in the bar: plain bold text at the far right, opens the login pop-up (script/login-modal.js) */
+.nav-signin {
+  position: absolute; right: 40px; top: 0; height: 92px;
+  display: inline-flex; align-items: center; padding: 0 6px;
+  background: none; border: 0; cursor: pointer;
+  font-family: var(--font-ui); font-weight: 700; font-size: 19px; color: var(--gold);
+  transition: transform .25s ease, color .25s ease, text-shadow .25s ease;
+}
+.nav-signin:focus-visible { outline: 2px solid var(--gold); outline-offset: -10px; border-radius: 10px; }
+.nav-signin:focus-visible,
+.nav-signin:active { color: #f3dfb0; }
+@media (hover: hover) {
+  .nav-signin:hover { transform: translateY(-2px) scale(1.06); color: #f3dfb0; text-shadow: 0 0 10px rgba(220, 192, 138, .85), 0 6px 14px rgba(0, 0, 0, .4); }
+}
+.nav-signin:active { transform: scale(.98); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .nav-signin, .nav-signin:hover { transition: none; transform: none; } }
+
+/* profile icon: replaces "Sign In" once signed in. Same cream plate + navy ink as "Go to Expedition" so it reads on the dark bar */
+.nav-profile {
+  position: absolute; right: 40px; top: 24px; width: 44px; height: 44px; padding: 0;
+  display: inline-grid; place-items: center; cursor: pointer;
+  background: #f2f0eb; color: #3b4a68;
+  border: 2px solid #d3bf91; border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  transition: transform .25s ease, filter .25s ease, color .25s ease;
+}
+.nav-profile svg { width: 26px; height: 26px; fill: currentColor; }
+.nav-profile:hover, .nav-profile:focus-visible {
+  transform: translateY(-2px) scale(1.06); color: #1e2a55; outline: 0;
+  filter: brightness(1.08) saturate(1.1) drop-shadow(0 0 10px rgba(220, 192, 138, .75));
+}
+.nav-profile:active { transform: scale(.96); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .nav-profile, .nav-profile:hover { transition: none; transform: none; } }
+/* signed in: the profile icon is narrower than "Sign In", so "Go to Expedition" tucks in closer */
+html.is-signed-in .nav-cta { right: 120px; }
 
 @supports (animation-timeline: view()) {
   /* every section/hero publishes a timeline; body shares them so the header can use them */
@@ -153,6 +189,23 @@ h1, h2, h3, h4, p, figure { margin: 0; }
     animation-timeline: --t-home; animation-range: exit 90% exit 100%;
   }
   .nav-cta { animation-name: cta-in; }
+
+  /* "Sign In" stays out of the hero and appears together with "Go to Expedition"
+     (only here, so browsers without scroll-driven animations still show it) */
+  .nav-signin, .nav-profile {
+    opacity: 0; visibility: hidden;
+    animation: cta-in linear both;
+    animation-timeline: --t-home; animation-range: exit 90% exit 100%;
+  }
+
+  /* hand-off: the hero button fades out as it reaches the navbar, BEFORE the navbar copy fades in,
+     so the two never show at the same time (that overlap looked like a doubled button) */
+  .hero .btn { view-timeline: --t-herobtn block; view-timeline-inset: 92px 0; }
+  @keyframes herobtn-out { from { opacity: 1; } to { opacity: 0; } }
+  .hero .btn {
+    animation: herobtn-out linear both;
+    animation-timeline: --t-herobtn; animation-range: exit 0% exit 45%;
+  }
 
   /* active link: lit only while its section is crossing the line under the navbar */
   .site-nav a[href="#company"] { animation: link-on linear, link-on linear; animation-timeline: --t-company, --t-about; animation-range: cover; }
@@ -445,9 +498,12 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   .site-header { position: fixed; inset: 0 0 auto 0; max-width: none; box-sizing: border-box; height: auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .brand, .site-nav { position: static; height: auto; }
   .nav-cta { position: static; width: 190px; height: 42px; font-size: 15px; }
+  .nav-signin { position: static; height: auto; font-size: 16px; }
+  .nav-profile { position: static; width: 40px; height: 40px; }
+  .nav-profile svg { width: 24px; height: 24px; }
   .brand img { width: 170px; }
   .site-nav { gap: 28px; }
-  html { scroll-padding-top: 110px; }
+  html { scroll-padding-top: 0; }
   .hero__content { padding: 120px 24px 60px; }   /* clears the fixed header */
   .hero__title { font-size: 48px; line-height: 56px; }
 
@@ -544,7 +600,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 
   /* ---- NATIONS: mobile layout — dark navy, stacked banner cards ---- */
   .nations {
-    height: auto; min-height: 100vh; min-height: 100svh; align-items: stretch; justify-content: center; flex-direction: column; padding: 48px 0 56px;
+    height: auto; min-height: 100vh; min-height: 100svh; align-items: stretch; justify-content: center; flex-direction: column; padding: 112px 0 56px;   /* top padding clears the fixed navbar: nav links now land the panel flush with the top of the screen */
     background:
       linear-gradient(rgba(16, 28, 70, .8), rgba(16, 28, 70, .8)),
       #1b2a5a url("../assets/nations-bg.png") center / cover no-repeat;
@@ -632,6 +688,8 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 
 @media (max-width: 640px) {
   .nav-cta { display: none; }
+  .nav-signin { position: absolute; right: 96px; top: 26px; font-size: 16px; }
+  .nav-profile { position: absolute; right: 96px; top: 25px; }
   .site-nav { display: none; }   /* About Us / Nations / FAQs live in the Paimon menu on phones */
 
   /* ---------- Paimon + page menu (same as the nation pages) ---------- */
@@ -744,17 +802,17 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 .search__field input::placeholder { color: #aab6cc; }
 .search__field input:focus-visible, .search__field select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .search__error { grid-column: 1 / -1; min-height: 16px; margin: 0; font-size: 13px; line-height: 18px; color: #ffc2b8; }
-.search__btn {
-  grid-column: 1 / -1; justify-self: end; width: 196px; height: 44px; border: 0; cursor: pointer;
+.search__btn--plain {
+  display: inline-flex; align-items: center; justify-content: center; margin-top: 8px;
+  width: 196px; height: 44px; border: 0; cursor: pointer;
   background: url("../assets/button-blank.png") center / 100% 100% no-repeat; font: 700 16px var(--font-ui); color: #3b4a68;
 }
-.search__btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.search__btn--plain:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .nation-card[hidden], .nations__track[hidden], .nations__empty[hidden] { display: none; }
 .nations__empty { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 24px 84px; text-align: center; }
 .nations__empty-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #1e2a55; font: 700 20px/1 var(--font-body); }
 .nations__empty h3 { font: 700 26px/34px var(--font-ui); color: #fff; }
 .nations__empty p { max-width: 520px; font-size: 15px; line-height: 24px; color: #dbe3f0; }
-.search__btn--plain { grid-column: auto; justify-self: auto; margin-top: 8px; }
 @media (min-width: 1300px) {
   .nations { flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; min-height: 100svh; padding-top: 108px; }   /* clears the 84px navbar */
   .nations__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 0 48px; }
@@ -830,7 +888,10 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   background: #2f3847 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23dcc08a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 16px center / 12px 8px no-repeat;
 }
 .ask .fld select:has(option[value=""]:checked) { color: #8a93a3; }
-.ask .fld select option { color: #1c2536; }
+.ask .fld select { color-scheme: dark; }
+/* dropdown list: light text on the same dark panel (it was dark text on dark, so the options were unreadable) */
+.ask .fld select option { background: #2f3847; color: #e5e7ec; }
+.ask .fld select option[value=""] { color: #aab3c2; }
 .ask .fld :is(input, select, textarea):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .ask .fld.is-invalid :is(input, textarea) { border-color: #e58c7d; }
 .ask .err { display: block; margin-top: 5px; font-size: 13px; line-height: 18px; color: #f4a79a; }
@@ -883,3 +944,93 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 .nations__track.is-dragging a { pointer-events: none; }
 @media (max-width: 1299px) { .nations__track { cursor: auto; } }
 .nations__head { position: relative; z-index: 3; }   /* keeps the travelers list above the cards */
+
+/* ==========================================================
+   CUSTOM DEPARTURE CALENDAR & CARD SELECTION STATES
+   ========================================================== */
+.dpick { position: relative; }
+.dpick input { padding-right: 40px; cursor: pointer !important; opacity: 1 !important; }
+.dpick__btn {
+  position: absolute; top: 0; right: 0; width: 40px; height: 100%;
+  display: grid; place-items: center; border: 0; background: none; cursor: pointer;
+}
+.dpick__btn::before {
+  content: ""; width: 16px; height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath fill='%23dcc08a' d='M128 0c17.7 0 32 14.3 32 32v32h128V32c0-17.7 14.3-32 32-32s32 14.3 32 32v32h32c35.3 0 64 28.7 64 64v288c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V128c0-35.3 28.7-64 64-64h32V32c0-17.7 14.3-32 32-32zM64 224v192h320V224H64z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.dpick__pop {
+  position: absolute; z-index: 12; top: calc(100% + 6px); left: 0; width: 286px;
+  padding: 12px; border: 1px solid rgba(220, 192, 138, .55); border-radius: 8px;
+  background: #101d44; box-shadow: 0 14px 30px rgba(0, 0, 0, .55); color: #fff;
+}
+.dpick__pop[hidden] { display: none; }
+.dpick__head {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  font: 700 13px var(--font-ui); color: var(--gold);
+}
+.dpick__nav {
+  width: 28px; height: 28px; border: 1px solid rgba(220, 192, 138, .35); border-radius: 5px;
+  background: rgba(255, 255, 255, .06); color: #fff; font: 700 14px/1 var(--font-body); cursor: pointer;
+}
+.dpick__nav:hover:not(:disabled) { background: rgba(220, 192, 138, .22); color: var(--gold); }
+.dpick__nav:disabled { opacity: .35; cursor: not-allowed; }
+.dpick__wk, .dpick__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+.dpick__wk { margin-bottom: 6px; font: 600 10px var(--font-body); color: #9fb0cc; text-transform: uppercase; }
+.dpick__day {
+  height: 32px; border: 1px solid transparent; border-radius: 5px;
+  background: rgba(255, 255, 255, .09); color: #fff; font: 600 12px var(--font-body); cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.dpick__day:hover:not(:disabled) {
+  background: rgba(220, 192, 138, .28); border-color: var(--gold); color: var(--gold);
+}
+.dpick__day.is-selected {
+  background: var(--gold); color: #1a2444; font-weight: 700;
+}
+.dpick__day:disabled, .dpick__day.is-unavailable {
+  background: rgba(255, 255, 255, .02);
+  color: rgba(170, 182, 204, .32);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.dpick__empty { height: 32px; }
+.dpick__foot {
+  display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, .1); font-size: 11px; color: #aab6cc;
+}
+.dpick__clear {
+  border: 0; background: none; color: var(--gold); font: 600 11px var(--font-body); cursor: pointer; text-decoration: underline;
+}
+.dpick__clear:hover { color: #fff; }
+
+/* Selected nation card state when date-filtering multiple destinations */
+.nation-card.is-selected {
+  transform: translateY(-12px);
+  filter: brightness(1.1) saturate(1.12) drop-shadow(0 18px 20px rgba(10, 24, 60, .55)) drop-shadow(0 0 18px rgba(220, 192, 138, .95));
+}
+.nation-card.is-selected h3,
+.nation-card.is-selected .nation-card__price { color: var(--gold); }
+.nation-card__badge {
+  position: absolute; top: 14px; right: 20px; z-index: 3;
+  padding: 4px 10px; border-radius: 99px;
+  background: rgba(14, 26, 58, .88); border: 1px solid var(--gold);
+  font: 600 11px/1.2 var(--font-body); color: var(--gold);
+  pointer-events: none;
+}
+@media (max-width: 1299px) {
+  .nation-card.is-selected { transform: translateY(-4px); }
+  .nation-card__badge { top: 8px; right: 10px; font-size: 10px; padding: 3px 8px; }
+}
+/* ---------- navbar fit: makes room for the Sign In button ---------- */
+@media (min-width: 1300px) and (max-width: 1439px) {
+  .site-nav { gap: 56px; }
+  .nav-cta { right: 156px; width: 230px; height: 48px; top: 18px; font-size: 17px; }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  .brand img { width: 140px; }
+  .site-nav { gap: 18px; }
+  .nav-cta { width: 150px; height: 38px; font-size: 13px; }
+}
+@media (min-width: 641px) and (max-width: 719px) {
+  .nav-cta { display: none; }   /* no room for it next to Sign In at this width */
+}

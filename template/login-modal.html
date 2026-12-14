@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WaypointGO | Login pop-up (demo)</title>
+  <link rel="icon" href="../assets/logo-mark.png">
+  <!-- 1) the pop-up's styles -->
+  <link rel="stylesheet" href="../design/login-modal.css">
+  <style>
+    /* demo page styling only, not part of the component */
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1f2530; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
+    main { width: min(92vw, 560px); padding: 32px 0; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p { color: #b9c0cf; line-height: 1.5; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 28px; }
+    .demo-btn { padding: 12px 22px; border: 0; border-radius: 8px; background: #dcc08a; color: #1f2530; font: 600 15px inherit; font-family: inherit; cursor: pointer; text-decoration: none; }
+    pre { margin: 0; padding: 16px; overflow-x: auto; border-radius: 10px; background: #12161d; color: #dcc08a; font-size: 13px; line-height: 1.55; }
+    #status { min-height: 1.5em; color: #8fd19e; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Login pop-up (demo)</h1>
+    <p>This page only shows how to use the reusable pop-up. Press a button to try it.</p>
+
+    <div class="row">
+      <!-- 3a) opens the pop-up; after signing in it just closes -->
+      <button class="demo-btn" type="button" data-login-open>Sign In</button>
+      <!-- 3b) opens the pop-up; after signing in it goes to the booking page -->
+      <button class="demo-btn" type="button" data-login-open data-login-redirect="form.html">Sign In, then go to booking</button>
+      <!-- 3b2) opens straight on the Register form -->
+      <button class="demo-btn" type="button" data-login-open data-login-view="register">Register</button>
+      <!-- 3c) a normal link that needs a login first -->
+      <a class="demo-btn" href="form.html" data-login-required>Book Now (needs login)</a>
+    </div>
+    <p id="status" role="status"></p>
+
+<pre>&lt;!-- in &lt;head&gt; --&gt;
+&lt;link rel="stylesheet" href="../design/login-modal.css"&gt;
+
+&lt;!-- before &lt;/body&gt; --&gt;
+&lt;script src="../script/login-modal.js"&gt;&lt;/script&gt;
+
+&lt;!-- then any of these --&gt;
+&lt;button data-login-open&gt;Sign In&lt;/button&gt;
+&lt;button data-login-open data-login-redirect="form.html"&gt;...&lt;/button&gt;
+&lt;button data-login-open data-login-view="register"&gt;Register&lt;/button&gt;
+&lt;a href="form.html" data-login-required&gt;Book Now&lt;/a&gt;</pre>
+  </main>
+
+  <!-- 2) the pop-up's logic (it builds the pop-up itself, nothing else to paste) -->
+  <script src="../script/login-modal.js"></script>
+  <script>
+    // optional: react to a successful sign in
+    document.addEventListener('waypointgo:login', function () {
+      document.getElementById('status').textContent = 'Signed in (demo, no backend).';
+    });
+  </script>
+</body>
+</html>
