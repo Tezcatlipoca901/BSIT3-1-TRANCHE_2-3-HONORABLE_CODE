@@ -1020,6 +1020,7 @@ html.is-signed-in .nav-cta { right: 120px; }
 @media (max-width: 1299px) {
   .nation-card.is-selected { transform: translateY(-4px); }
   .nation-card__badge { top: 8px; right: 10px; font-size: 10px; padding: 3px 8px; }
+<<<<<<< HEAD
 }
 /* ---------- navbar fit: makes room for the Sign In button ---------- */
 @media (min-width: 1300px) and (max-width: 1439px) {
@@ -1034,3 +1035,6 @@ html.is-signed-in .nav-cta { right: 120px; }
 @media (min-width: 641px) and (max-width: 719px) {
   .nav-cta { display: none; }   /* no room for it next to Sign In at this width */
 }
+=======
+}
+>>>>>>> origin/dev
