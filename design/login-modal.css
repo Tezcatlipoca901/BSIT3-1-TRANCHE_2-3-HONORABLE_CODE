@@ -1,0 +1,209 @@
+/* ==========================================================
+   Login pop-up (reusable component)
+   Files: design/login-modal.css + script/login-modal.js (+ template/login-modal.html = demo page)
+   Usage: add class-free triggers to any page, see script/login-modal.js
+   ========================================================== */
+/* NOTE: the page is NOT given overflow:hidden while the pop-up is open. That removes the scrollbar (navbar shifts)
+   and switches off scroll-driven animations (e.g. the navbar button disappears). Scrolling is blocked in JS instead. */
+
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(24, 24, 24, 0.72);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.login-overlay[hidden] { display: none; }
+.login-overlay.is-open { opacity: 1; }
+
+.login-modal {
+  position: relative;
+  width: min(100%, 540px);
+  margin: auto;
+  padding: 36px 50px 34px;
+  background: #fff;
+  border-radius: 20px;
+  color: #1f2a44;
+  text-align: center;
+  font-family: var(--font-body, "Montserrat", system-ui, sans-serif);
+  transform: translateY(12px) scale(0.98);
+  transition: transform 0.2s ease;
+  outline: none;
+}
+.login-overlay.is-open .login-modal { transform: none; }
+
+.login-modal__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7385;
+  cursor: pointer;
+}
+.login-modal__close:hover { background: #f0f1f4; color: #1f2a44; }
+.login-modal__close svg { width: 18px; height: 18px; fill: currentColor; }
+
+.login-modal__logo { height: 44px; width: auto; margin: 0 auto 30px; }
+
+.login-modal__lead { margin: 0 0 26px; font-size: 15px; color: #1f2a44; }
+
+.login-form { text-align: left; }
+.login-field { margin-bottom: 20px; }
+
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 58px;
+  padding: 0 20px;
+  background: #fff;
+  border: 1px solid #d9dce3;
+  border-radius: 8px;
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.login-input:focus-within { border-color: #4a5470; box-shadow: 0 0 0 3px rgba(74, 84, 112, 0.15); }
+.login-input.is-invalid { border-color: #c0392b; }
+
+.login-input__icon { display: grid; place-items: center; flex: none; }
+.login-input__icon svg { width: 24px; height: 24px; fill: #2c3e5a; }
+
+.login-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: #1f2a44;
+  outline: none;
+}
+.login-input input::placeholder { color: #7d8494; }
+
+.login-input__eye {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.login-input__eye svg { width: 22px; height: 22px; fill: #2c3e5a; }
+.login-input__eye:hover { background: #f0f1f4; }
+
+.login-error { min-height: 0; margin: 6px 2px 0; font-size: 12.5px; color: #c0392b; }
+.login-error:empty { display: none; }
+
+.login-forgot {
+  display: block;
+  width: fit-content;
+  margin: -6px 0 28px auto;
+  font-size: 14px;
+  font-weight: 500;
+  color: #111;
+  text-decoration: none;
+}
+.login-forgot:hover { text-decoration: underline; }
+
+.login-submit {
+  display: block;
+  width: min(100%, 258px);
+  height: 38px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 8px;
+  background: #4a5470;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.login-submit:hover { background: #3b4560; }
+
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, 258px);
+  margin: 24px auto;
+  font-size: 14px;
+  color: #1f2a44;
+}
+.login-or::before,
+.login-or::after { content: ""; flex: 1; height: 1px; background: #1f2a44; }
+
+.login-social { display: flex; justify-content: center; gap: 42px; margin-bottom: 26px; }
+.login-social button {
+  display: grid;
+  place-items: center;
+  width: 94px;
+  height: 55px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #d9dce3;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.login-social button:hover { border-color: #b8bdc9; box-shadow: 0 2px 8px rgba(31, 42, 68, 0.12); }
+.login-social svg { width: 24px; height: 24px; }
+
+.login-register { margin: 0; font-size: 14px; color: #111; }
+.login-register a { color: #111; font-weight: 600; text-decoration: none; }
+.login-register a:hover { text-decoration: underline; }
+
+.login-modal button:focus-visible,
+.login-modal a:focus-visible { outline: 2px solid #4a5470; outline-offset: 2px; }
+
+@media (max-width: 560px) {
+  .login-modal { padding: 32px 22px 28px; }
+  .login-social { gap: 14px; }
+  .login-social button { width: 30%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-overlay, .login-modal { transition: none; }
+}
+
+/* hide the browser's built-in show-password / clear icons so only our eye shows */
+.login-input input::-ms-reveal,
+.login-input input::-ms-clear { display: none; width: 0; height: 0; }
+.login-input input::-webkit-credentials-auto-fill-button,
+.login-input input::-webkit-contacts-auto-fill-button {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+/* ---- signed-in switch ----
+   data-auth="guest" = only shown when signed out, data-auth="user" = only shown when signed in.
+   login-modal.js puts the class "is-signed-in" on <html> after a successful sign in. */
+html.is-signed-in [data-auth="guest"],
+html:not(.is-signed-in) [data-auth="user"] { display: none !important; }
+
+/* ---- register view (same pop-up, switched by "Register Now" / "Login Now") ---- */
+.login-modal [hidden] { display: none !important; }
+.login-form[data-view="register"] .login-submit { margin-top: 28px; }

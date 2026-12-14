@@ -27,7 +27,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 84px; }   /* anchor targets stop below the sticky nav */
+html { scroll-behavior: smooth; scroll-padding-top: 0; }   /* nav links land the panel flush with the top of the screen (no sliver of the previous panel); each panel has its own top padding to clear the fixed navbar */
 body {
   margin: 0;
   background: var(--slate);
@@ -70,7 +70,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   height: 100vh;
   height: 100svh;          /* full screen, same as the nation pages */
   min-height: 614px;
-  overflow: hidden;
+  overflow: hidden; overflow: clip;   /* clip = same look, but does not become the scroller (the button hand-off below needs the page scroll) */
   background: url("../assets/main hero section v2.png") center / cover no-repeat;   /* overlay is baked into the image */
 }
 
@@ -121,7 +121,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 }
 /* "Go to Expedition" in the bar: same ornate plate as .btn, hidden until the hero is behind the navbar */
 .nav-cta {
-  position: absolute; right: 40px; top: 14px; width: 270px; height: 56px;
+  position: absolute; right: 168px; top: 14px; width: 270px; height: 56px;
   display: inline-flex; align-items: center; justify-content: center;
   background: url("../assets/button-blank.png") center / 100% 100% no-repeat;
   font-family: var(--font-ui); font-weight: 700; font-size: 19px; color: #3b4a68;
@@ -133,6 +133,42 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   filter: brightness(1.12) saturate(1.1) drop-shadow(0 0 10px rgba(220, 192, 138, .75)) drop-shadow(0 6px 14px rgba(0, 0, 0, .35));
 }
 .nav-cta:active { transform: scale(.98); transition-duration: .08s; }
+
+/* "Sign In" in the bar: plain bold text at the far right, opens the login pop-up (script/login-modal.js) */
+.nav-signin {
+  position: absolute; right: 40px; top: 0; height: 92px;
+  display: inline-flex; align-items: center; padding: 0 6px;
+  background: none; border: 0; cursor: pointer;
+  font-family: var(--font-ui); font-weight: 700; font-size: 19px; color: var(--gold);
+  transition: transform .25s ease, color .25s ease, text-shadow .25s ease;
+}
+.nav-signin:focus-visible { outline: 2px solid var(--gold); outline-offset: -10px; border-radius: 10px; }
+.nav-signin:focus-visible,
+.nav-signin:active { color: #f3dfb0; }
+@media (hover: hover) {
+  .nav-signin:hover { transform: translateY(-2px) scale(1.06); color: #f3dfb0; text-shadow: 0 0 10px rgba(220, 192, 138, .85), 0 6px 14px rgba(0, 0, 0, .4); }
+}
+.nav-signin:active { transform: scale(.98); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .nav-signin, .nav-signin:hover { transition: none; transform: none; } }
+
+/* profile icon: replaces "Sign In" once signed in. Same cream plate + navy ink as "Go to Expedition" so it reads on the dark bar */
+.nav-profile {
+  position: absolute; right: 40px; top: 24px; width: 44px; height: 44px; padding: 0;
+  display: inline-grid; place-items: center; cursor: pointer;
+  background: #f2f0eb; color: #3b4a68;
+  border: 2px solid #d3bf91; border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  transition: transform .25s ease, filter .25s ease, color .25s ease;
+}
+.nav-profile svg { width: 26px; height: 26px; fill: currentColor; }
+.nav-profile:hover, .nav-profile:focus-visible {
+  transform: translateY(-2px) scale(1.06); color: #1e2a55; outline: 0;
+  filter: brightness(1.08) saturate(1.1) drop-shadow(0 0 10px rgba(220, 192, 138, .75));
+}
+.nav-profile:active { transform: scale(.96); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .nav-profile, .nav-profile:hover { transition: none; transform: none; } }
+/* signed in: the profile icon is narrower than "Sign In", so "Go to Expedition" tucks in closer */
+html.is-signed-in .nav-cta { right: 120px; }
 
 @supports (animation-timeline: view()) {
   /* every section/hero publishes a timeline; body shares them so the header can use them */
@@ -153,6 +189,23 @@ h1, h2, h3, h4, p, figure { margin: 0; }
     animation-timeline: --t-home; animation-range: exit 90% exit 100%;
   }
   .nav-cta { animation-name: cta-in; }
+
+  /* "Sign In" stays out of the hero and appears together with "Go to Expedition"
+     (only here, so browsers without scroll-driven animations still show it) */
+  .nav-signin, .nav-profile {
+    opacity: 0; visibility: hidden;
+    animation: cta-in linear both;
+    animation-timeline: --t-home; animation-range: exit 90% exit 100%;
+  }
+
+  /* hand-off: the hero button fades out as it reaches the navbar, BEFORE the navbar copy fades in,
+     so the two never show at the same time (that overlap looked like a doubled button) */
+  .hero .btn { view-timeline: --t-herobtn block; view-timeline-inset: 92px 0; }
+  @keyframes herobtn-out { from { opacity: 1; } to { opacity: 0; } }
+  .hero .btn {
+    animation: herobtn-out linear both;
+    animation-timeline: --t-herobtn; animation-range: exit 0% exit 45%;
+  }
 
   /* active link: lit only while its section is crossing the line under the navbar */
   .site-nav a[href="#company"] { animation: link-on linear, link-on linear; animation-timeline: --t-company, --t-about; animation-range: cover; }
@@ -445,9 +498,12 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   .site-header { position: fixed; inset: 0 0 auto 0; max-width: none; box-sizing: border-box; height: auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .brand, .site-nav { position: static; height: auto; }
   .nav-cta { position: static; width: 190px; height: 42px; font-size: 15px; }
+  .nav-signin { position: static; height: auto; font-size: 16px; }
+  .nav-profile { position: static; width: 40px; height: 40px; }
+  .nav-profile svg { width: 24px; height: 24px; }
   .brand img { width: 170px; }
   .site-nav { gap: 28px; }
-  html { scroll-padding-top: 110px; }
+  html { scroll-padding-top: 0; }
   .hero__content { padding: 120px 24px 60px; }   /* clears the fixed header */
   .hero__title { font-size: 48px; line-height: 56px; }
 
@@ -544,7 +600,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 
   /* ---- NATIONS: mobile layout — dark navy, stacked banner cards ---- */
   .nations {
-    height: auto; min-height: 100vh; min-height: 100svh; align-items: stretch; justify-content: center; flex-direction: column; padding: 48px 0 56px;
+    height: auto; min-height: 100vh; min-height: 100svh; align-items: stretch; justify-content: center; flex-direction: column; padding: 112px 0 56px;   /* top padding clears the fixed navbar: nav links now land the panel flush with the top of the screen */
     background:
       linear-gradient(rgba(16, 28, 70, .8), rgba(16, 28, 70, .8)),
       #1b2a5a url("../assets/nations-bg.png") center / cover no-repeat;
@@ -632,6 +688,8 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 
 @media (max-width: 640px) {
   .nav-cta { display: none; }
+  .nav-signin { position: absolute; right: 96px; top: 26px; font-size: 16px; }
+  .nav-profile { position: absolute; right: 96px; top: 25px; }
   .site-nav { display: none; }   /* About Us / Nations / FAQs live in the Paimon menu on phones */
 
   /* ---------- Paimon + page menu (same as the nation pages) ---------- */
@@ -830,7 +888,10 @@ h1, h2, h3, h4, p, figure { margin: 0; }
   background: #2f3847 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23dcc08a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 16px center / 12px 8px no-repeat;
 }
 .ask .fld select:has(option[value=""]:checked) { color: #8a93a3; }
-.ask .fld select option { color: #1c2536; }
+.ask .fld select { color-scheme: dark; }
+/* dropdown list: light text on the same dark panel (it was dark text on dark, so the options were unreadable) */
+.ask .fld select option { background: #2f3847; color: #e5e7ec; }
+.ask .fld select option[value=""] { color: #aab3c2; }
 .ask .fld :is(input, select, textarea):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .ask .fld.is-invalid :is(input, textarea) { border-color: #e58c7d; }
 .ask .err { display: block; margin-top: 5px; font-size: 13px; line-height: 18px; color: #f4a79a; }
@@ -959,4 +1020,21 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 @media (max-width: 1299px) {
   .nation-card.is-selected { transform: translateY(-4px); }
   .nation-card__badge { top: 8px; right: 10px; font-size: 10px; padding: 3px 8px; }
+<<<<<<< HEAD
 }
+/* ---------- navbar fit: makes room for the Sign In button ---------- */
+@media (min-width: 1300px) and (max-width: 1439px) {
+  .site-nav { gap: 56px; }
+  .nav-cta { right: 156px; width: 230px; height: 48px; top: 18px; font-size: 17px; }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  .brand img { width: 140px; }
+  .site-nav { gap: 18px; }
+  .nav-cta { width: 150px; height: 38px; font-size: 13px; }
+}
+@media (min-width: 641px) and (max-width: 719px) {
+  .nav-cta { display: none; }   /* no room for it next to Sign In at this width */
+}
+=======
+}
+>>>>>>> origin/dev
