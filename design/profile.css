@@ -35,14 +35,14 @@ button { font: inherit; }
 /* ---------- navbar (same look as the home page) ---------- */
 .site-header {
   position: sticky; top: 0; z-index: 50;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  max-width: 1440px; margin: 0 auto; height: 92px; padding: 0 40px;
+  display: grid; grid-template-columns: calc(28.8vw - 40px) auto 1fr; align-items: center;   /* links start at 28.8%, like the home navbar */
+  height: 92px; padding: 0 40px;   /* full width, like the home navbar */
   background: var(--bg);
 }
 .brand img { width: 168px; height: auto; }
 .site-nav { display: flex; align-items: center; gap: 97px; }
 .site-nav a {
-  position: relative; display: inline-block; padding: 6px 2px; font-family: var(--font-ui); font-size: 17px; color: var(--gold);
+  position: relative; display: inline-block; padding: 6px 2px; font-family: var(--font-ui); font-size: 16.5px; color: var(--gold);
   transition: transform .25s ease, filter .25s ease, color .25s ease, text-shadow .25s ease;
 }
 .site-nav a:focus-visible, .site-nav a:hover {
@@ -53,7 +53,7 @@ button { font: inherit; }
 .nav-cta {
   width: 270px; height: 56px; display: inline-flex; align-items: center; justify-content: center;
   background: url("../assets/button-blank.png") center / 100% 100% no-repeat;
-  font-family: var(--font-ui); font-weight: 700; font-size: 19px; color: var(--ink);
+  font-family: var(--font-ui); font-weight: 700; font-size: 16.5px; color: var(--ink);
   transition: transform .25s ease, filter .25s ease, color .25s ease;
 }
 .nav-profile {
