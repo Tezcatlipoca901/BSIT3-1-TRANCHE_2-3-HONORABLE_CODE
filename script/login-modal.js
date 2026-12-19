@@ -305,11 +305,22 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  function safeRedirect(target) {
+    if (!target) return null;
+    try {
+      var u = new URL(target, window.location.href);
+      if (u.origin === window.location.origin && (u.protocol === 'http:' || u.protocol === 'https:')) {
+        return u.href;
+      }
+    } catch (e) { /* invalid URL */ }
+    return null;
+  }
+
   // a successful sign in OR register: remember it, close, and continue to the page that was asked for
   function completeLogin(detail, isNew) {
     setLoggedIn();
     setSignedIn(true);
-    var target = pendingHref;
+    var target = safeRedirect(pendingHref);
     closeLogin();
     if (isNew) document.dispatchEvent(new CustomEvent('waypointgo:register', { detail: detail }));
     document.dispatchEvent(new CustomEvent('waypointgo:login', { detail: detail }));
@@ -336,7 +347,12 @@
     if (currentUser) setLoggedIn(); else clearLoggedIn();
     setSignedIn(!!currentUser);
     return currentUser;
-  }, function () { return null; });
+  }, function () {
+    currentUser = null;
+    clearLoggedIn();
+    setSignedIn(false);
+    return null;
+  });
   window.addEventListener('pageshow', function () { setSignedIn(isLoggedIn()); });   // Back / Forward button
 
   /* ---------- triggers ---------- */

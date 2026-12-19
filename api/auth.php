@@ -14,8 +14,11 @@ $EMAIL_RE = '/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/';
 
 switch (action()) {
 
+    case 'csrf':
+        respond(['csrf' => csrf_token()]);
+
     case 'me':
-        respond(['user' => current_user()]);
+        respond(['user' => current_user(), 'csrf' => csrf_token()]);
 
     case 'register':
         $in    = body();
@@ -26,6 +29,7 @@ switch (action()) {
         if ($name === '')                       fail('Please choose a username.');
         if (!preg_match($EMAIL_RE, $email))     fail('Enter a valid email address.');
         if (strlen($pass) < 8)                  fail('Password must be at least 8 characters.');
+        if (strlen($pass) > 72)                 fail('Password must be 72 characters or fewer.');
 
         if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) {
             fail('An account with this email already exists. Sign in instead.', 409);
@@ -36,26 +40,33 @@ switch (action()) {
         } catch (PDOException $e) {
             db_error($e);
         }
-        $user = q('SELECT * FROM users WHERE user_id = ?', [db()->lastInsertId()])->fetch();
+        $user = q('SELECT user_id, full_name, email, phone, role FROM users WHERE user_id = ?', [db()->lastInsertId()])->fetch();
         sign_in($user);
-        respond(['user' => current_user()], 201);
+        respond(['user' => current_user(), 'csrf' => csrf_token()], 201);
 
     case 'login':
         $in    = body();
         $email = strtolower(str_in($in, 'email', 254));
         $pass  = (string)($in['password'] ?? '');
-        $user  = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
 
-        if (!$user || !password_verify($pass, $user['password_hash'])) {
+        if ($email === '' || $pass === '') {
+            fail('Please enter your email and password.', 400);
+        }
+        check_login_throttle('customer', $email);
+
+        $user = q('SELECT user_id, full_name, email, phone, password_hash, role FROM users WHERE email = ?', [$email])->fetch() ?: null;
+
+        if (!verify_password_constant_time($user, $pass)) {
+            record_login_failure('customer', $email);
             fail('Incorrect email or password.', 401);
         }
+        clear_login_failures('customer', $email);
         sign_in($user);
-        respond(['user' => current_user()]);
+        respond(['user' => current_user(), 'csrf' => csrf_token()]);
 
     case 'logout':
         body();
-        $_SESSION = [];
-        session_destroy();
+        destroy_session();
         respond([]);
 
     default:

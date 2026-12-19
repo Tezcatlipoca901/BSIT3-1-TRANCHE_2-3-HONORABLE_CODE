@@ -11,6 +11,7 @@
 
   var SCRIPT = document.currentScript;
   var BASE = '../api/';
+  var csrfToken = null;
   try { if (SCRIPT && SCRIPT.src) BASE = new URL('../api/', SCRIPT.src).href; } catch (e) { /* keep relative */ }
 
   function call(path, options) {
@@ -21,6 +22,9 @@
       .then(function (res) {
         return res.json().catch(function () { return { ok: false, error: 'The server sent an unexpected answer.' }; })
           .then(function (data) {
+            if (data && typeof data.csrf === 'string' && data.csrf) {
+              csrfToken = data.csrf;
+            }
             if (!res.ok || !data.ok) {
               var err = new Error(data.error || 'Request failed.');
               err.status = res.status;
@@ -33,15 +37,31 @@
       });
   }
 
+  function ensureCsrf() {
+    if (csrfToken) return Promise.resolve(csrfToken);
+    return call('auth.php?action=csrf', { method: 'GET' }).then(function (data) {
+      csrfToken = data.csrf || null;
+      return csrfToken;
+    });
+  }
+
   window.WPGApi = {
     base: BASE,
     get: function (path) { return call(path, { method: 'GET' }); },
     post: function (path, body) {
-      return call(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(body || {})
+      return ensureCsrf().then(function (token) {
+        var headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+        if (token) headers['X-CSRF-Token'] = token;
+        return call(path, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(body || {})
+        }).then(function (data) {
+          if (/[?&]action=logout(&|$)/.test(path)) csrfToken = null;
+          return data;
+        });
       });
-    }
+    },
+    clearCsrf: function () { csrfToken = null; }
   };
 })();
