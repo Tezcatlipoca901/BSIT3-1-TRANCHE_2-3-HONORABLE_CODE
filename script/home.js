@@ -7,49 +7,32 @@
      and navigates to its nation page on the second click. */
 (function () {
   'use strict';
-  var NATIONS = ['Mondstadt', 'Liyue', 'Inazuma', 'Sumeru', 'Natlan', 'Fontaine', 'Snezhnaya'];
-  // Trip durations in days (matching "X Days" on each card)
-  var NATION_DAYS = {
-    Mondstadt: 3,
-    Liyue: 4,
-    Inazuma: 4,
-    Sumeru: 3,
-    Natlan: 4,
-    Fontaine: 5,
-    Snezhnaya: 5
-  };
-  // Available traveler slots per nation (default capacity or per-date overrides)
-  var DEFAULT_SLOTS = {
-    Mondstadt: 12,
-    Liyue: 10,
-    Inazuma: 8,
-    Sumeru: 10,
-    Natlan: 9,
-    Fontaine: 6,
-    Snezhnaya: 8
-  };
-  var DATE_SLOT_OVERRIDES = {
-    '2026-12-04': { Liyue: 7, Fontaine: 4 },
-    '2026-12-05': { Mondstadt: 9, Natlan: 6 },
-    '2026-12-11': { Liyue: 5, Fontaine: 3 },
-    '2026-12-12': { Mondstadt: 8, Natlan: 5 },
-    '2026-12-18': { Liyue: 4, Fontaine: 2 },
-    '2026-12-19': { Mondstadt: 6, Natlan: 4 },
-    '2026-12-25': { Liyue: 3, Fontaine: 2 },
-    '2026-12-26': { Mondstadt: 5, Natlan: 3 }
-  };
+  // Packages, departure dates and seats come from the database (api/catalog.php).
+  var NATIONS = [];        // nation names, in catalog order
+  var NATION_DAYS = {};    // nights per nation: return date = departure + nights (ERD rule)
+  var DEFAULT_SLOTS = {};  // most seats left on any upcoming departure (shown before a date is picked)
+  var SLOTS = {};          // SLOTS[nation][YYYY-MM-DD] = seats left on that departure
+  var DEPARTURES = {};     // DEPARTURES[nation] = [YYYY-MM-DD, ...] bookable departure dates
 
-  // Departure-return windows from README.md (and shared dates so multiple destinations can appear on the same departure date)
-  var MONTHS = { December: 12, January: 1, February: 2 };
-  var SCHEDULE = {
-    Mondstadt: { 'December 2026': ['5-8', '12-15', '19-22', '26-29'], 'January 2027': ['2-5', '9-12', '16-19', '23-26', '30-2'], 'February 2027': ['6-9', '13-16', '20-23', '27-2'] },
-    Liyue:     { 'December 2026': ['4-8', '11-15', '18-22', '25-29'], 'January 2027': ['1-5', '8-12', '15-19', '22-26', '29-2'], 'February 2027': ['5-9', '12-16', '19-23', '26-2'] },
-    Inazuma:   { 'December 2026': ['3-7', '5-9', '10-14', '17-21', '24-28'], 'January 2027': ['7-11', '14-18', '21-25', '28-1'], 'February 2027': ['4-8', '11-15', '18-22', '25-1'] },
-    Sumeru:    { 'December 2026': ['4-7', '6-9', '13-16', '20-23', '27-30'], 'January 2027': ['3-6', '10-13', '17-20', '24-27', '31-3'], 'February 2027': ['7-10', '14-17', '21-24', '28-3'] },
-    Natlan:    { 'December 2026': ['5-9', '12-16', '19-23', '26-30'], 'January 2027': ['2-6', '9-13', '16-20', '23-27', '30-3'], 'February 2027': ['6-10', '13-17', '20-24', '27-3'] },
-    Fontaine:  { 'December 2026': ['4-9', '11-16', '18-23', '25-30'], 'January 2027': ['1-6', '8-13', '15-20', '22-27', '29-3'], 'February 2027': ['5-10', '12-17', '19-24', '26-3'] },
-    Snezhnaya: { 'December 2026': ['3-8', '10-15', '17-22', '24-29'], 'January 2027': ['7-12', '14-19', '21-26', '28-2'], 'February 2027': ['4-9', '11-16', '18-23', '25-2'] }
-  };
+  function loadCatalog(data) {
+    data.packages.forEach(function (p) {
+      NATIONS.push(p.nation); NATION_DAYS[p.nation] = p.nights;
+      DEFAULT_SLOTS[p.nation] = 0; SLOTS[p.nation] = {}; DEPARTURES[p.nation] = [];
+    });
+    data.departures.forEach(function (d) {
+      if (!SLOTS[d.nation] || !d.bookable) return;
+      SLOTS[d.nation][d.date] = d.seats_available;
+      DEPARTURES[d.nation].push(d.date);
+      DEFAULT_SLOTS[d.nation] = Math.max(DEFAULT_SLOTS[d.nation], d.seats_available);
+    });
+  }
+
+  WPGApi.get('catalog.php?action=departures').then(function (data) { loadCatalog(data); start(); }, function (e) {
+    var err = document.getElementById('s-error');
+    if (err) { err.textContent = 'Could not load available dates: ' + e.message; err.hidden = false; }
+  });
+
+  function start() {
 
   var form = document.getElementById('search');
   if (!form) return;
@@ -83,15 +66,8 @@
 
   var WINDOWS = {};
   NATIONS.forEach(function (nation) {
-    WINDOWS[nation] = [];
-    Object.keys(SCHEDULE[nation]).forEach(function (label) {
-      var bits = label.split(' '), month = MONTHS[bits[0]], year = +bits[1];
-      SCHEDULE[nation][label].forEach(function (range) {
-        var parts = range.split('-'), start = +parts[0], end = +parts[1];
-        var startIso = iso(new Date(year, month - 1, start));
-        var endIso = addDays(startIso, NATION_DAYS[nation]);
-        WINDOWS[nation].push([startIso, endIso]);
-      });
+    WINDOWS[nation] = DEPARTURES[nation].map(function (startIso) {
+      return [startIso, addDays(startIso, NATION_DAYS[nation])];
     });
   });
 
@@ -101,11 +77,8 @@
   }
 
   function getSlots(nation, dateIso) {
-    if (!nation || !dateIso) return 0;
-    if (DATE_SLOT_OVERRIDES[dateIso] && typeof DATE_SLOT_OVERRIDES[dateIso][nation] === 'number') {
-      return DATE_SLOT_OVERRIDES[dateIso][nation];
-    }
-    return DEFAULT_SLOTS[nation] || 0;
+    if (!nation || !dateIso || !SLOTS[nation]) return 0;
+    return SLOTS[nation][dateIso] || 0;
   }
 
   function nationsForDate(dateIso) {
@@ -505,6 +478,7 @@
   window.addEventListener('pointerup', function () { drag = false; track.classList.remove('is-dragging'); });
   track.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
   track.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  }
 })();
 
 
@@ -585,8 +559,15 @@
       full_name: f.full_name.value.trim().replace(/\s+/g, ' '), email: f.email.value.trim(), phone: f.phone.value.trim(),
       package: f['package'].value === 'general' ? '' : f['package'].value, message: f.message.value.trim()
     };
-    // Tranche 4: POST `inquiry` to the server here (find/create the client by email, then add an inquiries row).
-    form.hidden = true; done.hidden = false; dlg.classList.add('is-sent');
-    done.querySelector('.ask__close').focus();
+    var sendBtn = form.querySelector('[type="submit"]');
+    if (sendBtn) sendBtn.disabled = true;
+    WPGApi.post('inquiries.php?action=create', inquiry).then(function () {
+      form.hidden = true; done.hidden = false; dlg.classList.add('is-sent');
+      done.querySelector('.ask__close').focus();
+    }, function (e) {
+      var wrap = f.message.closest('.fld'), msg = wrap && wrap.querySelector('.err');
+      if (msg) { msg.textContent = 'Could not send: ' + e.message; wrap.classList.add('is-invalid'); }
+      else alert('Could not send: ' + e.message);
+    }).then(function () { if (sendBtn) sendBtn.disabled = false; });
   });
 })();
