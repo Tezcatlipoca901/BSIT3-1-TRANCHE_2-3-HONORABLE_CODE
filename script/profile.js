@@ -1,15 +1,14 @@
-/* profile.js - "My bookings" page (front-end only, no backend).
+/* profile.js - "My bookings" page.
 
    WHERE THE BOOKINGS COME FROM
-     default            the booking just made on form.html (saved in sessionStorage as "wpgBooking"),
-                        or nothing -> the "No Bookings Yet" state
-     profile.html?demo=bookings   sample bookings (pending / confirmed / completed / cancelled)
-     profile.html?demo=empty      force the empty state
+     the signed-in customer's bookings in the database (api/bookings.php?action=mine).
+     Signed out -> the empty state asks them to sign in.
 
    WHAT IT DOES
-     - deadline countdown for the nearest unpaid balance (or the "All Clear" panel)
-     - filter chips + search (destination or reference number)
-     - Pay Balance / Cancel (confirm dialog, changes only this page), Modify opens the booking form          */
+     - deadline countdown for the nearest unpaid invoice (or the "All Clear" panel)
+     - filter chips + search (destination or invoice number)
+     - Pay Balance / Cancel (saved to the database), Passengers (add or edit traveler records),
+       Modify opens the booking form                                                              */
 (function () {
   'use strict';
 
@@ -17,34 +16,35 @@
   var NOW = Date.now();
   function inFuture(d, h, m, s) { return NOW + (((d * 24 + h) * 60 + m) * 60 + s) * 1000; }
 
-  /* ---------- data ---------- */
-  var DEMO = [
-    { ref: '08-2014-3021', nation: 'Mondstadt', dates: 'December 4, 2026 - December 11, 2026', total: 18000, balance: 2000, due: inFuture(1, 17, 18, 33), status: 'pending' },
-    { ref: '08-2014-3022', nation: 'Liyue',     dates: 'December 12, 2026 - December 16, 2026', total: 15000, balance: 5000, due: inFuture(4, 3, 10, 0), status: 'pending' },
-    { ref: '09-2014-3105', nation: 'Inazuma',   dates: 'January 9, 2027 - January 12, 2027', total: 18000, balance: 0, due: 0, status: 'confirmed' },
-    { ref: '05-2014-2870', nation: 'Sumeru',    dates: 'October 3, 2026 - October 5, 2026', total: 14000, balance: 0, due: 0, status: 'completed' },
-    { ref: '06-2014-2911', nation: 'Natlan',    dates: 'November 6, 2026 - November 9, 2026', total: 16500, balance: 0, due: 0, status: 'cancelled' }
-  ];
+  /* ---------- data (from the database) ---------- */
+  function longDate(iso) {
+    var p = iso.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  var bookings = [];
+  var signedOut = false;
 
-  function loadBookings() {
-    var demo = new URLSearchParams(location.search).get('demo');
-    if (demo === 'bookings') return DEMO.map(function (b) { return Object.assign({}, b); });
-    if (demo === 'empty') return [];
-    try {
-      var raw = sessionStorage.getItem('wpgBooking');          // written by form.js
-      if (raw) {
-        var b = JSON.parse(raw);
-        return [{
-          ref: b.ref, nation: b.nation, dates: b.dates,
-          total: parseInt(String(b.amount).replace(/\D/g, ''), 10) || 0,
-          balance: 0, due: 0, status: 'confirmed'
-        }];
-      }
-    } catch (e) { /* no stored booking */ }
-    return [];
+  function load() {
+    return WaypointLogin.ready.then(function () {
+      var user = WaypointLogin.user();
+      if (!user) { signedOut = true; bookings = []; renderAll(); return; }
+      signedOut = false;
+      return WPGApi.get('bookings.php?action=mine').then(function (res) {
+        bookings = res.bookings.map(function (b) {
+          return {
+            id: b.booking_id, ref: b.ref, nation: b.nation, travelers: b.travelers, passengers: b.passengers,
+            dates: longDate(b.departure_date) + ' - ' + longDate(b.return_date),
+            total: b.total, balance: b.balance, due: b.due, status: b.status
+          };
+        });
+        renderAll();
+      });
+    }).catch(function (e) { showError(e.message); });
+  }
+  function showError(msg) {
+    $('cards').innerHTML = '<p class="nomatch" role="alert">Could not load your bookings: ' + esc(msg) + '</p>';
   }
 
-  var bookings = loadBookings();
   var filter = 'all';
   var query = '';
 
@@ -127,6 +127,7 @@
         statusLine(b) +
         (open ? '<div class="card__btns">' +
           '<a class="pbtn" href="form.html?nation=' + encodeURIComponent(b.nation) + '">Modify</a>' +
+          '<button class="pbtn pbtn--ghost" type="button" data-pax="' + esc(b.ref) + '">Passengers (' + b.passengers.length + '/' + b.travelers + ')</button>' +
           '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel</button></div>' : '') +
       '</div></article>';
   }
@@ -139,6 +140,16 @@
     });
     $('cards').innerHTML = list.map(cardHTML).join('');
     $('empty').hidden = bookings.length > 0;
+    var emptyTitle = $('empty').querySelector('h2'), emptyText = $('empty').querySelector('p'), emptyBtn = $('empty').querySelector('a');
+    if (signedOut) {
+      emptyTitle.textContent = 'Sign In to See Your Bookings';
+      emptyText.textContent = 'Your itineraries, invoices, and live deadline countdowns are saved to your account.';
+      emptyBtn.textContent = 'Sign In'; emptyBtn.setAttribute('data-login-open', ''); emptyBtn.setAttribute('href', '#');
+    } else if (emptyBtn.hasAttribute('data-login-open')) {
+      emptyTitle.textContent = 'No Bookings Yet';
+      emptyText.textContent = 'Your upcoming itineraries, e-tickets, and live deadline countdowns will appear here once you reserve your first trip.';
+      emptyBtn.textContent = 'Book Your First Trip'; emptyBtn.removeAttribute('data-login-open'); emptyBtn.setAttribute('href', 'home.html#nations');
+    }
     $('nomatch').hidden = !(bookings.length > 0 && list.length === 0);
   }
 
@@ -195,6 +206,43 @@
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
   });
 
+  function act(what, b) {
+    WPGApi.post('bookings.php?action=' + what, { booking_id: b.id }).then(load, function (e) { alert(e.message); });
+  }
+
+  /* ---------- passenger records (one row per traveler) ---------- */
+  function editPassengers(b) {
+    var d = document.createElement('dialog');
+    d.className = 'pdlg';
+    var rows = '';
+    for (var i = 0; i < b.travelers; i++) {
+      var p = b.passengers[i] || { passenger_id: 0, full_name: '', age: '', note: '' };
+      rows += '<fieldset data-pid="' + p.passenger_id + '" style="border:0;padding:0;margin:0 0 12px;display:grid;grid-template-columns:2fr 70px;gap:6px">' +
+        '<legend style="font-weight:600;margin-bottom:4px">Traveler ' + (i + 1) + '</legend>' +
+        '<input name="full_name" placeholder="Full name" maxlength="60" value="' + esc(p.full_name) + '" aria-label="Traveler ' + (i + 1) + ' full name">' +
+        '<input name="age" type="number" min="0" max="120" placeholder="Age" value="' + esc(p.age) + '" aria-label="Traveler ' + (i + 1) + ' age">' +
+        '<input name="note" placeholder="Note (optional): allergies, assistance..." maxlength="300" value="' + esc(p.note || '') + '" style="grid-column:1/-1" aria-label="Traveler ' + (i + 1) + ' note">' +
+        '</fieldset>';
+    }
+    d.innerHTML = '<h2>Passengers</h2><p>' + esc(b.nation) + ' (' + esc(b.ref) + '). Leave a row empty if you don\u2019t know the traveler yet.</p>' +
+      '<form method="dialog">' + rows + '<p class="pax-err" role="alert" style="color:#b42318;min-height:1.2em;margin:0 0 8px"></p>' +
+      '<div class="pdlg__row"><button class="pdlg__btn pdlg__btn--ghost" type="button" value="cancel">Close</button>' +
+      '<button class="pdlg__btn" type="submit">Save passengers</button></div></form>';
+    document.body.appendChild(d);
+    d.addEventListener('close', function () { d.remove(); });
+    d.querySelector('[value="cancel"]').addEventListener('click', function () { d.close(); });
+    d.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var list = [].map.call(d.querySelectorAll('fieldset'), function (fs) {
+        return { passenger_id: +fs.getAttribute('data-pid'), full_name: fs.elements.full_name.value.trim(), age: fs.elements.age.value, note: fs.elements.note.value.trim() };
+      }).filter(function (p) { return p.full_name || p.age !== ''; });
+      WPGApi.post('bookings.php?action=passengers', { booking_id: b.id, passengers: list }).then(function () {
+        d.close(); load();
+      }, function (err) { d.querySelector('.pax-err').textContent = err.message; });
+    });
+    d.showModal();
+  }
+
   function find(ref) { return bookings.filter(function (b) { return b.ref === ref; })[0]; }
 
   document.addEventListener('click', function (e) {
@@ -206,10 +254,12 @@
         title: 'Pay your balance?',
         text: 'Pay the remaining \u20B1' + b.balance.toLocaleString('en-US') + ' for ' + b.nation + ' (' + b.ref + ') now.',
         yes: 'Pay \u20B1' + b.balance.toLocaleString('en-US'), no: 'Not now',
-        onYes: function () { b.balance = 0; b.status = 'confirmed'; renderAll(); }
+        onYes: function () { act('pay', b); }
       });
       return;
     }
+    var paxBtn = e.target.closest('[data-pax]');
+    if (paxBtn) { var pb = find(paxBtn.getAttribute('data-pax')); if (pb) editPassengers(pb); return; }
     var cancel = e.target.closest('[data-cancel]');
     if (cancel) {
       var c = find(cancel.getAttribute('data-cancel'));
@@ -218,7 +268,7 @@
         title: 'Cancel this booking?',
         text: c.nation + ' (' + c.ref + ', ' + c.dates + ') will be cancelled.',
         yes: 'Cancel booking', no: 'Keep booking', danger: true,
-        onYes: function () { c.status = 'cancelled'; c.balance = 0; renderAll(); }
+        onYes: function () { act('cancel', c); }
       });
       return;
     }
@@ -229,4 +279,6 @@
   });
 
   renderAll();
+  load();
+  document.addEventListener('waypointgo:login', load);   // signed in from the empty state
 })();

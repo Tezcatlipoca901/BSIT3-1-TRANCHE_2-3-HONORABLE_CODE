@@ -163,14 +163,32 @@
         return;
       }
       if (e.target.closest('.login-forgot')) { e.preventDefault(); return; }   // no reset page yet
-      if (e.target.closest('.login-social button')) completeLogin({ provider: e.target.closest('button').getAttribute('data-provider') });
+      if (e.target.closest('.login-social button')) {          // no social sign-in on the server yet
+        var visible = overlay.querySelector('form:not([hidden]) input');
+        if (visible) setError(visible, e.target.closest('button').getAttribute('data-provider') + ' sign-in is not available yet. Use your email instead.');
+      }
     });
 
     // submit (sign in or register)
     overlay.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (e.target.getAttribute('data-view') === 'register') { var d = validateRegister(); if (d) completeLogin(d, true); }
-      else if (validateLogin()) completeLogin({ email: q('login-email').value.trim() });
+      var isRegister = e.target.getAttribute('data-view') === 'register';
+      var btn = e.target.querySelector('.login-submit');
+      var req;
+      if (isRegister) {
+        var d = validateRegister(); if (!d) return;
+        req = WPGApi.post('auth.php?action=register', { username: d.username, email: d.email, password: q('reg-password').value });
+      } else {
+        if (!validateLogin()) return;
+        req = WPGApi.post('auth.php?action=login', { email: q('login-email').value.trim(), password: q('login-password').value });
+      }
+      btn.disabled = true;
+      req.then(function (res) {
+        currentUser = res.user;
+        completeLogin(res.user, isRegister);
+      }, function (err) {
+        setError(q(isRegister ? 'reg-email' : 'login-password'), err.message);
+      }).then(function () { btn.disabled = false; });
     });
 
     // clear a field's error as soon as the person edits it
@@ -306,8 +324,19 @@
   function signOut() {
     clearLoggedIn();
     setSignedIn(false);
+    currentUser = null;
+    return WPGApi.post('auth.php?action=logout').catch(function () { /* already signed out */ });
   }
   setSignedIn(isLoggedIn());   // on load: signed in if a login is remembered for this tab
+
+  // The server session is the real source of truth: sync with it once per page load.
+  var currentUser = null;
+  var ready = WPGApi.get('auth.php?action=me').then(function (res) {
+    currentUser = res.user;
+    if (currentUser) setLoggedIn(); else clearLoggedIn();
+    setSignedIn(!!currentUser);
+    return currentUser;
+  }, function () { return null; });
   window.addEventListener('pageshow', function () { setSignedIn(isLoggedIn()); });   // Back / Forward button
 
   /* ---------- triggers ---------- */
@@ -327,5 +356,9 @@
     openLogin(link.getAttribute('href'));
   });
 
-  window.WaypointLogin = { open: openLogin, close: closeLogin, isLoggedIn: isLoggedIn, signOut: signOut };
+  window.WaypointLogin = {
+    open: openLogin, close: closeLogin, isLoggedIn: isLoggedIn, signOut: signOut,
+    ready: ready,                                   // Promise<user|null> after the server check
+    user: function () { return currentUser; }
+  };
 })();

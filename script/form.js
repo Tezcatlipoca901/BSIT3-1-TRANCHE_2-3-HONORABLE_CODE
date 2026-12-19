@@ -1,51 +1,30 @@
-/* form.js - booking form. Reads ?nation&depart&return&travelers,
-   enforces the same departure calendar schedule and traveler slot presets as home.js,
-   validates, then shows the confirmation modal (never card details). */
+/* form.js - booking form. Reads ?nation&depart&return&travelers.
+   Package details, departure dates and seats left come from the database (api/catalog.php);
+   submitting creates the booking + invoice through api/bookings.php (needs a signed-in customer).
+   Card number, expiry, CVC and PayPal number are validated here but never sent or stored. */
 (function () {
   'use strict';
-  var NATIONS = {
-    Mondstadt: { n: '3 Days / 2 Nights', days: 3, p: 12500, d: 'Experience the romantic charm of windmills, rolling green hills, and historic stone architecture. Perfect for travelers looking for a relaxing nature getaway.' },
-    Liyue:     { n: '4 Days / 3 Nights', days: 4, p: 15000, d: 'A bustling port city tour blending breathtaking mountain ranges, ancient folklore, and world-class culinary adventures.' },
-    Inazuma:   { n: '4 Days / 3 Nights', days: 4, p: 18000, d: 'Discover a culturally rich archipelago featuring striking purple foliage, traditional shrines, and serene coastal views.' },
-    Sumeru:    { n: '3 Days / 3 Nights', days: 3, p: 14000, d: 'A dual-environment journey taking you from the majestic halls of learning to the dense, mystical canopies of the rainforest.' },
-    Natlan:    { n: '4 Days / 3 Nights', days: 4, p: 16500, d: 'An energetic adventure featuring dramatic volcanic landscapes, therapeutic thermal springs, and vibrant tribal festivals.' },
-    Fontaine:  { n: '5 Days / 4 Nights', days: 5, p: 20000, d: 'Step into a picturesque hub of art, fashion, and advanced clockwork engineering surrounded by pristine waters.' },
-    Snezhnaya: { n: '5 Days / 4 Nights', days: 5, p: 22000, d: 'A majestic winter expedition exploring frosted architectural marvels, grand palaces, and cozy alpine chalets under the aurora.' }
-  };
+  // Filled from the database before the form starts.
+  //   NATIONS[name] = { n: '3 Days / 2 Nights', days: nights (return = departure + nights), p: price, d: description }
+  var NATIONS = {}, SLOTS = {}, DEPARTURES = [];
+  var wantedNation = (new URLSearchParams(location.search).get('nation') || '').toLowerCase();
 
-  // Available traveler slots per nation (matching home.js presets)
-  var DEFAULT_SLOTS = {
-    Mondstadt: 12,
-    Liyue: 10,
-    Inazuma: 8,
-    Sumeru: 10,
-    Natlan: 9,
-    Fontaine: 6,
-    Snezhnaya: 8
-  };
-  var DATE_SLOT_OVERRIDES = {
-    '2026-12-04': { Liyue: 7, Fontaine: 4 },
-    '2026-12-05': { Mondstadt: 9, Natlan: 6 },
-    '2026-12-11': { Liyue: 5, Fontaine: 3 },
-    '2026-12-12': { Mondstadt: 8, Natlan: 5 },
-    '2026-12-18': { Liyue: 4, Fontaine: 2 },
-    '2026-12-19': { Mondstadt: 6, Natlan: 4 },
-    '2026-12-25': { Liyue: 3, Fontaine: 2 },
-    '2026-12-26': { Mondstadt: 5, Natlan: 3 }
-  };
+  WPGApi.get('catalog.php?action=departures').then(function (data) {
+    data.packages.forEach(function (p) {
+      NATIONS[p.nation] = { n: p.days + ' Days / ' + p.nights + ' Nights', days: p.nights, p: p.price, d: p.description };
+    });
+    var active = Object.keys(NATIONS).filter(function (k) { return k.toLowerCase() === wantedNation; })[0] || Object.keys(NATIONS)[0];
+    data.departures.forEach(function (d) {
+      if (d.nation !== active || !d.bookable) return;
+      SLOTS[d.date] = d.seats_available; DEPARTURES.push(d.date);
+    });
+    start();
+  }, function (e) {
+    var box = document.querySelector('.err') || document.body;
+    box.textContent = 'Could not load this package: ' + e.message;
+  });
 
-  // Departure-return schedule windows (matching home.js)
-  var MONTHS = { December: 12, January: 1, February: 2 };
-  var SCHEDULE = {
-    Mondstadt: { 'December 2026': ['5-8', '12-15', '19-22', '26-29'], 'January 2027': ['2-5', '9-12', '16-19', '23-26', '30-2'], 'February 2027': ['6-9', '13-16', '20-23', '27-2'] },
-    Liyue:     { 'December 2026': ['4-8', '11-15', '18-22', '25-29'], 'January 2027': ['1-5', '8-12', '15-19', '22-26', '29-2'], 'February 2027': ['5-9', '12-16', '19-23', '26-2'] },
-    Inazuma:   { 'December 2026': ['3-7', '5-9', '10-14', '17-21', '24-28'], 'January 2027': ['7-11', '14-18', '21-25', '28-1'], 'February 2027': ['4-8', '11-15', '18-22', '25-1'] },
-    Sumeru:    { 'December 2026': ['4-7', '6-9', '13-16', '20-23', '27-30'], 'January 2027': ['3-6', '10-13', '17-20', '24-27', '31-3'], 'February 2027': ['7-10', '14-17', '21-24', '28-3'] },
-    Natlan:    { 'December 2026': ['5-9', '12-16', '19-23', '26-30'], 'January 2027': ['2-6', '9-13', '16-20', '23-27', '30-3'], 'February 2027': ['6-10', '13-17', '20-24', '27-3'] },
-    Fontaine:  { 'December 2026': ['4-9', '11-16', '18-23', '25-30'], 'January 2027': ['1-6', '8-13', '15-20', '22-27', '29-3'], 'February 2027': ['5-10', '12-17', '19-24', '26-3'] },
-    Snezhnaya: { 'December 2026': ['3-8', '10-15', '17-22', '24-29'], 'January 2027': ['7-12', '14-19', '21-26', '28-2'], 'February 2027': ['4-9', '11-16', '18-23', '25-2'] }
-  };
-
+  function start() {
   var $ = function (id) { return document.getElementById(id); };
   var form = $('res-form'), qs = new URLSearchParams(location.search);
   var key = 'Mondstadt';
@@ -76,22 +55,12 @@
 
   var today = iso(new Date());
 
-  // Build available departure windows for the active nation
-  var AVAILABLE_DATES = [];
-  Object.keys(SCHEDULE[key]).forEach(function (label) {
-    var bits = label.split(' '), month = MONTHS[bits[0]], year = +bits[1];
-    SCHEDULE[key][label].forEach(function (range) {
-      var start = +range.split('-')[0];
-      var startIso = iso(new Date(year, month - 1, start));
-      if (startIso >= today) AVAILABLE_DATES.push(startIso);
-    });
-  });
+  // Bookable departure dates for the active nation (from the database)
+  var AVAILABLE_DATES = DEPARTURES.filter(function (d) { return d >= today; });
 
   function getMaxSlots(dateIso) {
-    if (dateIso && DATE_SLOT_OVERRIDES[dateIso] && typeof DATE_SLOT_OVERRIDES[dateIso][key] === 'number') {
-      return DATE_SLOT_OVERRIDES[dateIso][key];
-    }
-    return DEFAULT_SLOTS[key] || 1;
+    if (!dateIso) return Math.max.apply(null, [1].concat(DEPARTURES.map(function (d) { return SLOTS[d]; })));
+    return SLOTS[dateIso] || 0;
   }
 
   function isDateAvailable(dateIso) {
@@ -104,7 +73,7 @@
   var selectedReturnIso = selectedDepartIso ? addDays(selectedDepartIso, nation.days) : '';
 
   var maxSlots = getMaxSlots(selectedDepartIso);
-  var trav = Math.min(maxSlots, Math.max(1, parseInt(qs.get('travelers'), 10) || 2));
+  var trav = Math.max(1, Math.min(maxSlots, parseInt(qs.get('travelers'), 10) || 2));
 
   $('t-name').textContent = key;
   $('t-dur').textContent = nation.n;
@@ -344,14 +313,37 @@
     var bad = null;
     names.forEach(function (n) { if (!check(n) && !bad) bad = f[n]; });
     if (bad) { bad.focus(); return; }
-    var booking = {
-      ref: 'WPG-' + (1000 + Math.floor(Math.random() * 9000)),
-      name: f.name.value.trim().replace(/\s+/g, ' '), email: f.email.value.trim(),
-      nation: key, dates: datesText(), travelers: trav, amount: peso(nation.p * trav), method: method()
-    };
-    try { sessionStorage.setItem('wpgBooking', JSON.stringify(booking)); } catch (err) { /* modal falls back gracefully */ }
-    openConfModal(booking);
+    submitBooking();
   });
+
+  var submitting = false;
+  function submitBooking() {
+    if (submitting) return;
+    if (!window.WaypointLogin || !WaypointLogin.user()) {           // booking needs an account
+      document.addEventListener('waypointgo:login', function once() {
+        document.removeEventListener('waypointgo:login', once);
+        submitBooking();
+      });
+      WaypointLogin.open();
+      return;
+    }
+    submitting = true;
+    var btn = form.querySelector('[type="submit"]');
+    if (btn) btn.disabled = true;
+    WPGApi.post('bookings.php?action=create', {
+      nation: key, departure_date: selectedDepartIso, travelers: trav,
+      phone: f.phone.value.trim(), notes: f.notes.value.trim(), method: method()
+    }).then(function (res) {
+      openConfModal({
+        ref: res.ref, name: f.name.value.trim().replace(/\s+/g, ' '), email: f.email.value.trim(),
+        nation: key, dates: datesText(), travelers: trav, amount: peso(res.total), method: method()
+      });
+    }, function (e) {
+      var wrap = f.depart.closest('.fld');
+      wrap.querySelector('.err').textContent = e.message; wrap.classList.add('is-invalid');
+      f.depart.focus();
+    }).then(function () { submitting = false; if (btn) btn.disabled = false; });
+  }
 
   showPayFields();
   render();
@@ -382,5 +374,6 @@
     document.addEventListener('keydown', function onEsc(e) {
       if (e.key === 'Escape') { document.removeEventListener('keydown', onEsc); window.location.href = 'home.html#nations'; }
     });
+  }
   }
 })();

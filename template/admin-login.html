@@ -15,19 +15,20 @@
   <form class="lc-body" id="loginForm" novalidate>
     <h1>Sign in to waypointgo.</h1>
     <p class="lead">Director and Admin access only.</p>
-    <label for="u">Username</label>
-    <input class="input" id="u" name="username" autocomplete="username" autocapitalize="none">
+    <label for="u">Email</label>
+    <input class="input" id="u" name="username" type="email" autocomplete="username" autocapitalize="none">
     <label for="p">Password</label>
     <input class="input" id="p" name="password" type="password" autocomplete="current-password">
-    <p class="err" id="err" role="alert" hidden>Incorrect username or password.</p>
+    <p class="err" id="err" role="alert" hidden>Incorrect email or password.</p>
     <button class="signin" type="submit"><span>Sign in</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
     <div class="creds">
-      <b>Sample UI credentials</b>
-      <p>Username: <code>director</code> or <code>admin</code><br>Password: <code>TourDesk2026!</code></p>
-      <small>Sign-in renews the demo session ID and opens the dashboard. Protected routes redirect here when signed out. No server cookies are used.</small>
+      <b>Admin accounts</b>
+      <p>Sign in with a user whose role is <code>admin</code> in the database.</p>
+      <small>The demo admin account is listed at the top of the seed data in database/waypointgo.sql.</small>
     </div>
   </form>
 </main>
+<script src="../script/api.js"></script>
 <script src="../script/admin-shared.js"></script>
 <script src="../script/admin-login.js"></script>
 </body>
