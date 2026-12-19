@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bookings · waypointgo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-bookings.css">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <div class="subbar"><div class="crumbs"><b>Bookings</b></div><label class="searchbox"><span id="icS"></span><input id="topSearch" placeholder="Search bookings..." aria-label="Search bookings"></label></div>
+  <section class="panel fit">
+    <div class="p-head"><div><h1>Booking queue</h1><p>Review payments and manage tour reservations.</p></div><span class="pill sample">Sample data</span></div>
+    <div class="toolbar"><div class="tabs" id="tabs"></div><div class="menu-wrap"><button class="hint" id="sortBtn"><span id="icSort"></span><span id="sortLbl">Most urgent first</span></button></div></div>
+    <div class="filters">
+      <div class="field-box grow"><span id="icQ"></span><input class="input" id="q" placeholder="INV-XXXX, client, nation or package" aria-label="Filter bookings"></div>
+      <div class="field-box sel"><select class="select" id="pkg" aria-label="Package"><option value="">Package</option></select><span id="icD1"></span></div>
+      <div class="menu-wrap"><button class="field-btn" id="dateBtn"><span id="icCal"></span><span id="dateLbl">Date range</span><span id="icD2"></span></button></div>
+    </div>
+    <div class="tbl-wrap"><div class="tbl" id="tbl"></div></div>
+    <div class="pager"><span id="count"></span><div class="pg"><button id="prev" aria-label="Previous page"></button><span class="cur" id="cur">1</span><button id="next" aria-label="Next page"></button></div></div>
+  </section>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-bookings.js"></script>
+</body>
+</html>

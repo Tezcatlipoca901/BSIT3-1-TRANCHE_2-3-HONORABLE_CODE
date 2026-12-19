@@ -1,0 +1,11 @@
+.log-card{padding:26px 36px 30px;max-width:857px}
+.log-card h2{margin:0 0 18px;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.log-empty{margin:0;font-size:16.5px;color:#27465e;padding:5px 0 0}
+.log-list{list-style:none;margin:0;padding:0}
+.log-list li{display:flex;gap:16px;align-items:flex-start;padding:16px 12px;border-top:1px solid var(--line);margin:0 -12px;border-radius:12px;transition:background .2s}
+.log-list li:first-child{border-top-color:transparent}
+.log-list li:hover{background:#f4f9f6}
+.log-list .ibox{width:40px;height:40px}
+.log-list b{display:block;font-size:16.5px}
+.log-list small{display:block;color:#27465e;font-size:15px;margin-top:2px}
+.log-list time{margin-left:auto;color:#5b7083;font-size:14.5px;white-space:nowrap;padding-top:2px}

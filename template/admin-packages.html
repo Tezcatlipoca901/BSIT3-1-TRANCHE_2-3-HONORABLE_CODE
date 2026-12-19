@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tour packages · waypointgo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-packages.css">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <div class="subbar"><div class="crumbs"><b>Tour packages</b></div><label class="searchbox"><span id="icS"></span><input id="topSearch" placeholder="Search packages..." aria-label="Search packages"></label></div>
+  <section class="panel fit">
+    <div class="p-head"><div><h1>Tour packages</h1><p>Manage departures, seat availability, and catalog visibility.</p></div><span class="pill sample">Sample data</span></div>
+    <div class="toolbar pk-bar">
+      <div class="tabs" id="tabs"></div>
+      <div class="pk-ctl">
+        <div class="field-box nat"><select class="select" id="nation" aria-label="Nation"><option value="">Nation</option></select><span id="icD1"></span></div>
+        <div class="field-box srt"><select class="select" id="sort" aria-label="Sort"><option value="soon">Departure: soonest first</option><option value="late">Departure: latest first</option><option value="price">Price: low to high</option><option value="booked">Most booked</option></select><span id="icD2"></span></div>
+        <button class="btn dark" id="newBtn"><span id="icPlus"></span>New package</button>
+      </div>
+    </div>
+    <div class="grid-wrap"><div class="pk-grid" id="grid"></div></div>
+  </section>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-packages.js"></script>
+</body>
+</html>

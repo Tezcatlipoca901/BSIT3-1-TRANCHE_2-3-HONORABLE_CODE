@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activity log · waypointgo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-activity-log.css">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <main class="page">
+    <div class="page-head">
+      <div><div class="eyebrow">Operations workspace</div><h1 class="h1">Activity log</h1><p class="lead">Review changes made during this demo session.</p></div>
+      <button class="qs" data-quick-search type="button"></button>
+    </div>
+    <section class="card log-card"><h2>Recent changes</h2><div id="log"></div></section>
+    <p class="foot-note"><span id="icShield"></span>Sample data only · Changes are not saved after a reload.</p>
+  </main>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-activity-log.js"></script>
+</body>
+</html>

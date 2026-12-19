@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard · waypointgo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-dashboard.css">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <main class="page">
+    <div class="page-head">
+      <div><div class="eyebrow">Operations workspace</div><h1 class="h1">Dashboard</h1><p class="lead">An overview of bookings, earnings, and tour availability.</p></div>
+      <button class="qs" data-quick-search type="button"></button>
+    </div>
+    <div class="dash-grid">
+      <div class="dash-left">
+        <section class="card lift bn" aria-labelledby="bnT">
+          <div class="c-head">
+            <div class="c-title"><span class="ibox green" id="icChart"></span><div><h2 id="bnT">Bookings by nation</h2><p>Confirmed bookings by country</p></div></div>
+            <div class="seg" id="seg" role="tablist"><button data-p="day">Day</button><button data-p="week">Week</button><button data-p="month" class="on">Month</button></div>
+          </div>
+          <div class="bn-sum"><div><b id="bnTotal">1,330</b><span>total bookings</span></div><div class="range" id="range"></div></div>
+          <div class="chart"><div class="yax" id="yax"></div><div class="plot" id="plot"></div><div class="xax" id="xax"></div></div>
+          <div class="c-foot"><span class="legend"><i></i>Confirmed bookings</span><span>Sample data</span></div>
+        </section>
+        <section class="earn" aria-label="Total earned">
+          <div class="earn-top">
+            <svg class="topo" viewBox="0 0 274 240" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#9be3bf" stroke-opacity=".18" stroke-width="1"><path d="M110 240c20-60 60-70 90-110s20-90 74-130"/><path d="M130 240c20-56 58-66 86-104s18-84 58-120"/><path d="M150 240c18-50 54-62 80-98s14-76 44-108"/><path d="M170 240c16-44 48-56 72-90s10-66 32-96"/><path d="M190 240c12-36 40-50 62-80s8-56 22-84"/></g><g fill="#9be3bf" fill-opacity=".28"><circle cx="226" cy="40" r="1.2"/><circle cx="246" cy="40" r="1.2"/><circle cx="266" cy="40" r="1.2"/><circle cx="226" cy="60" r="1.2"/><circle cx="246" cy="60" r="1.2"/><circle cx="266" cy="60" r="1.2"/><circle cx="246" cy="80" r="1.2"/><circle cx="266" cy="80" r="1.2"/><circle cx="266" cy="100" r="1.2"/></g></svg>
+            <div class="earn-row"><span class="ibox light" id="icWallet"></span><span class="usd">USD</span></div>
+            <h2>Total Earned</h2><div class="amt" id="amt">$292,150</div>
+            <p class="shield" id="shieldTxt"></p>
+            <i class="spark" aria-hidden="true"></i><i class="plus" aria-hidden="true">+</i>
+          </div>
+          <div class="earn-bot">
+            <h3>Earnings trend</h3>
+            <svg id="trend" viewBox="0 0 372 120" preserveAspectRatio="none" aria-label="Earnings trend"></svg>
+            <div class="tl"><span><i class="solid"></i>This month</span><span><i class="dash"></i>Last month</span></div>
+            <a class="await" href="admin-bookings.html" id="await"><span id="awaitTxt"></span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></a>
+          </div>
+        </section>
+      </div>
+      <div class="dash-right">
+        <section class="card lift na">
+          <div class="c-title"><span class="ibox amber" id="icClock"></span><h2>Needs attention</h2></div>
+          <div class="na-sum"><b id="naWait"></b><span id="naTotal"></span></div>
+          <ul id="naList" class="na-list"></ul>
+        </section>
+        <section class="card lift ap">
+          <div class="c-title"><span class="ibox green" id="icBox"></span><div><h2>Active packages</h2><p id="apSub"></p></div></div>
+          <ul id="apList" class="ap-list"></ul>
+          <a class="ap-all" href="admin-packages.html">View all packages <span id="icArrow"></span></a>
+        </section>
+      </div>
+    </div>
+    <p class="foot-note"><span id="icShield"></span>Sample data only · Changes are not saved after a reload.</p>
+  </main>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-dashboard.js"></script>
+</body>
+</html>
