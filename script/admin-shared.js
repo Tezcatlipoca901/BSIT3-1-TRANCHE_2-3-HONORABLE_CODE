@@ -105,7 +105,7 @@
       <nav class="sb-nav">${NAV.map(n => `<a class="nav-btn${n[0] === active ? ' active' : ''}" href="${n[3]}" data-tip="${n[2]}" aria-label="${n[2]}">${icon(n[1])}${n[0] === 'bookings' ? '<span class="nav-badge" id="navBadge"></span>' : ''}</a>`).join('')}</nav>
       <div class="sb-bottom"><a class="nav-btn" href="#" data-tip="Settings" aria-label="Settings" id="settingsBtn">${icon('settings')}</a><button class="nav-btn" data-tip="Sign out" aria-label="Sign out" id="signOut">${icon('logout')}</button></div>`;
     $('#topbar').innerHTML = `<div class="tb-left"><a class="wordmark" href="admin-dashboard.html">waypointgo.</a><span class="tb-sep"></span><span class="tb-ws">Admin workspace</span></div>
-      <div class="tb-right"><span class="demo-pill">${icon('shield')}Live data</span><span class="tb-sep2"></span><div class="profile"><span class="avatar">${ini}</span><b>${esc(name)}</b></div></div>`;
+      <div class="tb-right"><span class="demo-pill">${icon('shield')}Live data</span><span class="tb-sep2"></span><div class="profile"><span class="avatar">${esc(ini)}</span><b>${esc(name)}</b></div></div>`;
     $('#signOut').onclick = signOut;
     $('#settingsBtn').onclick = e => { e.preventDefault(); toast('Settings are not available yet'); };
     refreshBadge();
@@ -152,9 +152,9 @@
     const render = () => {
       const q = inp.value.trim().toLowerCase(); if (!q) { ul.innerHTML = '<div class="empty">Type an invoice number, client, package or passenger name.</div>'; return; }
       const rows = [];
-      bookings().filter(b => (b.id + b.client + b.title + b.nation).toLowerCase().includes(q)).slice(0, 5).forEach(b => rows.push([`${b.id} · ${esc(b.client)}`, 'Booking', `admin-bookings.html?review=${b.id}`]));
+      bookings().filter(b => (b.id + b.client + b.title + b.nation).toLowerCase().includes(q)).slice(0, 5).forEach(b => rows.push([`${esc(b.id)} · ${esc(b.client)}`, 'Booking', `admin-bookings.html?review=${encodeURIComponent(b.id)}`]));
       packages().filter(p => (p.title + p.nation).toLowerCase().includes(q)).slice(0, 4).forEach(p => rows.push([esc(p.title), 'Departure · ' + fmtDate(p.date), `admin-packages.html?q=${encodeURIComponent(p.nation)}`]));
-      passengers().filter(p => p.name.toLowerCase().includes(q)).slice(0, 4).forEach(p => rows.push([esc(p.name), 'Passenger · ' + p.booking, `admin-passengers.html?p=${p.id}`]));
+      passengers().filter(p => p.name.toLowerCase().includes(q)).slice(0, 4).forEach(p => rows.push([esc(p.name), 'Passenger · ' + esc(p.booking), `admin-passengers.html?p=${encodeURIComponent(p.id)}`]));
       ul.innerHTML = rows.length ? rows.map(r => `<li><button data-href="${r[2]}"><span>${r[0]}</span><small>${r[1]}</small></button></li>`).join('') : '<div class="empty">No matches.</div>';
     };
     inp.addEventListener('input', render); render();

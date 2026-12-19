@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 ini_set('display_errors', '0');
+ini_set('session.use_strict_mode', '1');
 date_default_timezone_set('Asia/Manila');
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -14,8 +15,17 @@ $config = file_exists(__DIR__ . '/config.local.php')
     ? require __DIR__ . '/config.local.php'
     : require __DIR__ . '/config.sample.php';
 
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || ((string)($_SERVER['SERVER_PORT'] ?? '') === '443');
+
 session_name('wpg_sid');
-session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
 
 /* ---------- responses ---------- */
@@ -85,7 +95,7 @@ function action(): string
     return (string)($_GET['action'] ?? '');
 }
 
-/* Reads the JSON body of a POST. Requiring JSON also blocks plain cross-site form posts. */
+/* Reads the JSON body of a POST. Requiring JSON and a CSRF token blocks cross-site requests. */
 function body(): array
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -94,11 +104,112 @@ function body(): array
     if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
         fail('Send the request as JSON.', 415);
     }
+    require_csrf();
     $data = json_decode(file_get_contents('php://input') ?: '', true);
     if (!is_array($data)) {
         fail('The request body is not valid JSON.');
     }
     return $data;
+}
+
+/* ---------- CSRF ---------- */
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function rotate_csrf(): void
+{
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+function require_csrf(): void
+{
+    $sent = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    $expected = csrf_token();
+    if ($sent === '' || !hash_equals($expected, $sent)) {
+        respond(['error' => 'Invalid or expired security token. Please refresh and try again.', 'csrf' => $expected], 403);
+    }
+}
+
+/* ---------- password & login throttling ---------- */
+/* Constant-work check against a dummy bcrypt hash (cost 10) when user is missing. */
+const DUMMY_BCRYPT_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+
+function verify_password_constant_time(?array $user, string $password): bool
+{
+    if ($password === '' || strlen($password) > 4096) {
+        password_verify('invalid', DUMMY_BCRYPT_HASH);
+        return false;
+    }
+    $hash = ($user && !empty($user['password_hash'])) ? (string)$user['password_hash'] : DUMMY_BCRYPT_HASH;
+    $ok = password_verify($password, $hash);
+    return ($user !== null && !empty($user['password_hash'])) && $ok;
+}
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_WINDOW_SECS  = 900; // 15 minutes
+
+function throttle_file(string $scope, string $identifier): string
+{
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $key = hash('sha256', $scope . '|' . $ip . '|' . strtolower(trim($identifier)));
+    return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'wpg_login_' . $key . '.json';
+}
+
+function prune_attempts(array $attempts, int $now): array
+{
+    return array_values(array_filter($attempts, fn($t) => is_int($t) && ($now - $t) < LOGIN_WINDOW_SECS));
+}
+
+function check_login_throttle(string $scope, string $identifier): void
+{
+    $file = throttle_file($scope, $identifier);
+    if (!is_file($file)) {
+        return;
+    }
+    $raw = @file_get_contents($file);
+    $attempts = is_string($raw) ? (json_decode($raw, true) ?: []) : [];
+    $now = time();
+    $recent = prune_attempts(is_array($attempts) ? $attempts : [], $now);
+    if (count($recent) >= LOGIN_MAX_ATTEMPTS) {
+        $retryAfter = max(1, LOGIN_WINDOW_SECS - ($now - min($recent)));
+        header('Retry-After: ' . $retryAfter);
+        fail('Too many failed sign-in attempts. Please wait a few minutes and try again.', 429);
+    }
+}
+
+function record_login_failure(string $scope, string $identifier): void
+{
+    $file = throttle_file($scope, $identifier);
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $attempts = is_string($raw) ? (json_decode($raw, true) ?: []) : [];
+        $now = time();
+        $recent = prune_attempts(is_array($attempts) ? $attempts : [], $now);
+        $recent[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($recent));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+}
+
+function clear_login_failures(string $scope, string $identifier): void
+{
+    $file = throttle_file($scope, $identifier);
+    if (is_file($file)) {
+        @unlink($file);
+    }
 }
 
 function str_in(array $in, string $key, int $max = 255): string
@@ -139,6 +250,7 @@ function require_admin(): array
 function sign_in(array $user): void
 {
     session_regenerate_id(true);
+    rotate_csrf();
     $_SESSION['user'] = [
         'user_id'   => (int)$user['user_id'],
         'full_name' => $user['full_name'],
@@ -146,6 +258,23 @@ function sign_in(array $user): void
         'phone'     => $user['phone'],
         'role'      => $user['role'],
     ];
+}
+
+function destroy_session(): void
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $params['path'],
+            'domain'   => $params['domain'],
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'] ?? 'Lax',
+        ]);
+    }
+    session_destroy();
 }
 
 const PAYMENT_METHODS = ['Credit Card', 'PayPal', 'Pay at Agency'];

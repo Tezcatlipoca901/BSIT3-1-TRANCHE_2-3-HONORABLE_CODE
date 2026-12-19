@@ -4,8 +4,13 @@
   WPGApi.get('admin.php?action=me').then(r => { if (r.user) location.replace('admin-dashboard.html'); }, () => {});
   f.addEventListener('submit', e => {
     e.preventDefault();
+    const email = f.username.value.trim(), pass = f.password.value;
+    if (!email || !pass) {
+      err.textContent = 'Please enter your email and password.'; err.hidden = false;
+      return;
+    }
     const btn = f.querySelector('.signin'); btn.disabled = true;
-    WP.signIn(f.username.value.trim(), f.password.value).then(() => { location.href = 'admin-dashboard.html'; }, ex => {
+    WP.signIn(email, pass).then(() => { location.href = 'admin-dashboard.html'; }, ex => {
       err.textContent = ex.message; err.hidden = false;
       f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
     }).then(() => { btn.disabled = false; });

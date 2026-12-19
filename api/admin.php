@@ -23,16 +23,27 @@ $act = action();
 if ($act === 'login') {
     $in    = body();
     $email = strtolower(str_in($in, 'email', 254));
-    $user  = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-    if (!$user || $user['role'] !== 'admin' || !password_verify((string)($in['password'] ?? ''), $user['password_hash'])) {
-        fail('Incorrect admin email or password.', 401);
+    $pass  = (string)($in['password'] ?? '');
+
+    if ($email === '' || $pass === '') {
+        fail('Please enter your email and password.', 400);
     }
+    check_login_throttle('admin', $email);
+
+    $user = q('SELECT user_id, full_name, email, phone, password_hash, role FROM users WHERE email = ?', [$email])->fetch() ?: null;
+    $passwordOk = verify_password_constant_time($user, $pass);
+
+    if (!$passwordOk || !$user || $user['role'] !== 'admin') {
+        record_login_failure('admin', $email);
+        fail('Incorrect email or password.', 401);
+    }
+    clear_login_failures('admin', $email);
     sign_in($user);
-    respond(['user' => current_user()]);
+    respond(['user' => current_user(), 'csrf' => csrf_token()]);
 }
 if ($act === 'me') {
     $u = current_user();
-    respond(['user' => ($u && $u['role'] === 'admin') ? $u : null]);
+    respond(['user' => ($u && $u['role'] === 'admin') ? $u : null, 'csrf' => csrf_token()]);
 }
 
 $admin = require_admin();
@@ -78,8 +89,7 @@ switch ($act) {
 
     case 'logout':
         body();
-        $_SESSION = [];
-        session_destroy();
+        destroy_session();
         respond([]);
 
     case 'dashboard':

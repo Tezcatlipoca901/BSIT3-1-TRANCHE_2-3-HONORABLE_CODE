@@ -54,8 +54,9 @@
   <script src="../script/login-modal.js"></script>
   <script>
     // optional: react to a successful sign in
-    document.addEventListener('waypointgo:login', function () {
-      document.getElementById('status').textContent = 'Signed in (demo, no backend).';
+    document.addEventListener('waypointgo:login', function (e) {
+      var name = (e.detail && (e.detail.full_name || e.detail.email)) || 'user';
+      document.getElementById('status').textContent = 'Signed in as ' + name + '.';
     });
   </script>
 </body>
