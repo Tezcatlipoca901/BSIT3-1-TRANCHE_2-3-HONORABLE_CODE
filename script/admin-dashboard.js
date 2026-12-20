@@ -1,5 +1,5 @@
 (function(){
-WP.boot('dashboard').then(ok=>{if(ok)start();});
+WP.boot('dashboard').then(ok=>{if(ok)WP.loadLog().catch(()=>[]).then(start);});
 function start(){
   const {$,icon,esc,peso}=WP;
   const admin=false, empty=false, busy=false;
@@ -62,11 +62,11 @@ function start(){
     if(period==='month') start.setDate(1);
     if(period==='last') start.setMonth(start.getMonth()-1,1);
     const end=period==='last'?new Date(now.getFullYear(),now.getMonth(),1):new Date(8640000000000000);
-    const rows=empty?[]:WP.state().log.filter(l=>l.t>=+start&&l.t<+end).slice(0,4);
+    const rows=empty?[]:WP.log().filter(l=>l.type!=='signin'&&l.t>=+start&&l.t<+end).slice(0,4);   // sign-ins are on the Activity Log page
     $('#activity').innerHTML=head('Recent Activity','View Log','admin-activity-log.html')+
       (rows.length?'<div class="dashboard-list">'+rows.map(l=>{
-        const cls=l.action==='Confirmed'?'confirmed':l.action==='Cancelled'?'cancelled':'neutral';
-        return `<div class="dashboard-activity"><span class="dashboard-chip ${cls}">${esc(l.action||'Updated')}</span><b>${esc(l.title)}</b><span class="dashboard-sub">${esc(l.action?l.detail:(l.actor||'Admin')+' · '+WP.ago(l.t))}</span></div>`;
+        const cls=/^confirmed/i.test(l.action)?'confirmed':/^(cancelled|deleted|removed)/i.test(l.action)?'cancelled':'neutral';
+        return `<div class="dashboard-activity"><span class="dashboard-chip ${cls}">${esc(l.action||'Updated')}</span><b>${esc(l.title)}</b><span class="dashboard-sub">${esc((l.detail?l.detail+' · ':'')+l.actor+' · '+WP.ago(l.t))}</span></div>`;
       }).join('')+'</div>':nothing('No activity yet'));
   }
   function chart(p){

@@ -106,14 +106,12 @@ function start(){
     const reload=msg=>WP.load('packages').then(()=>{renderNations();render();WP.toast(msg);});
     if(p.bookingCount||WP.bookings().some(b=>b.pkg===id)){
       WP.modal({title:'Package Has Bookings',sub:esc(p.nation),body:'<p>Make this package inactive to hide it from customers and keep its booking records.</p>',actions:[{label:'Close'},{label:'Make Inactive',cls:'primary',onClick:()=>{
-        WP.post('package_status',{package_id:p.pid,active:false}).then(()=>{
-          WP.logAdd('package',p.title,'Package made inactive',{action:'Changed package status',targetType:'package',targetId:id,changes:[{field:'Status',before:'Active',after:'Inactive'}]});
+        WP.post('package_status',{package_id:p.pid,active:false,log:{title:p.title,changes:[{field:'Status',before:'Active',after:'Inactive'}]}}).then(()=>{
           return reload('Package made inactive');
         }).catch(e=>WP.toastError(e.message));}}]}).el.classList.add('wizard-confirm-centered');return;
     }
     WP.modal({title:'Delete Package?',sub:esc(p.title),body:'<p style="color:var(--muted);margin:8px 0">This permanently removes the package, its departures, itinerary, places and delicacies.</p>',actions:[{label:'Keep Package'},{label:'Delete',cls:'danger-solid',onClick:()=>{
-      WP.post('package_delete',{package_id:p.pid}).then(()=>{
-        WP.logAdd('package',p.title,'Package deleted',{action:'Deleted package',targetType:'package',targetId:id,missing:true,changes:[{field:'Package',before:p.title,after:'Deleted'}]});
+      WP.post('package_delete',{package_id:p.pid,log:{title:p.title,changes:[{field:'Package',before:p.title,after:'Deleted'}]}}).then(()=>{
         return reload('Package deleted');
       }).catch(e=>WP.toastError(e.message));}}]}).el.classList.add('wizard-confirm-centered');
   }

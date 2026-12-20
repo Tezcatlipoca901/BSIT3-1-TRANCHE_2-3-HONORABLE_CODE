@@ -267,13 +267,12 @@ function start(){
   $('#discardSettings').onclick=()=>{draft=read(section);baseline=read(section);render();};
   function saveAccount(){
     const full=[draft.first,draft.middle,draft.surname].map(s=>s.trim()).filter(Boolean).join(' '), before=read('account');
+    const changes=Object.keys(draft).filter(k=>draft[k]!==before[k]).map(k=>({field:k,before:String(before[k]||'—'),after:String(draft[k]||'—')}));
     $('#saveSettings').disabled=true;
-    WP.post('account_save',{full_name:full,email:draft.email.trim(),phone:(draft.contact||'').trim()}).then(r=>{
+    WP.post('account_save',{full_name:full,email:draft.email.trim(),phone:(draft.contact||'').trim(),log:{changes}}).then(r=>{
       WP.setMe(r.user);
       const s=WP.session();
       defaults.account={first:draft.first.trim(),middle:draft.middle.trim(),surname:draft.surname.trim(),email:s.email,contact:s.phone||''};
-      const changes=Object.keys(draft).filter(k=>draft[k]!==before[k]).map(k=>({field:k,before:String(before[k]||'—'),after:String(draft[k]||'—')}));
-      WP.logAdd('team','Account details updated','Account details updated',{action:'Account details updated',targetType:'none',changes});
       const b=$('#topbar .profile-copy b');if(b)b.textContent=s.name;
       baseline=read(section);draft=read(section);render();WP.toast('Account details saved');
     },e=>{WP.toastError(e.message);buttons();});
@@ -292,7 +291,7 @@ function start(){
       after:k==='methods'?'Updated payment methods':k==='instructions'?'Updated instructions':String(draft[k]??'—')
     }));
     const label={account:'Account details',booking:'Booking rules',payment:'Payment instructions'}[section];
-    WP.logAdd('team',label+' updated',label+' updated',{action:label+' updated',targetType:'none',changes});
+    WP.logAdd(label+' updated',label+' updated',label+' updated',changes);
     WP.save();baseline=read(section);draft=read(section);render();WP.toast(label+' saved');
   }
   $('#saveSettings').onclick=save;

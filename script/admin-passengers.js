@@ -119,11 +119,10 @@ function start(){
     const v=k=>$('#e_'+k).value.trim(), name=v('name'), age=Number(v('age')), notes=v('notes');
     if(!name||!Number.isInteger(age)||age<0||age>120||busy)return;
     busy=true;
-    WP.post('passenger_save',{passenger_id:p.pid,full_name:name,age,note:notes}).then(()=>WP.load('passengers')).then(()=>{
+    const changes=[['Name',p.name,name],['Age',p.age,age],['Notes',p.notes,notes]]
+      .filter(([,a,b])=>String(a??'')!==String(b??'')).map(([field,before,after])=>({field,before:String(before||'—'),after:String(after||'—')}));
+    WP.post('passenger_save',{passenger_id:p.pid,full_name:name,age,note:notes,log:{changes}}).then(()=>WP.load('passengers')).then(()=>{
       busy=false;
-      const changes=[['Name',p.name,name],['Age',p.age,age],['Notes',p.notes,notes]]
-        .filter(([,a,b])=>String(a??'')!==String(b??'')).map(([field,before,after])=>({field,before:String(before||'—'),after:String(after||'—')}));
-      if(changes.length)WP.logAdd('passenger',name,'Passenger details edited',{action:'Edited passenger',targetType:'passenger',targetId:p.id,changes});
       S.editing=false;WP.toast('Passenger updated');render();
     },e=>{busy=false;WP.toastError(e.message);});
   }
@@ -134,9 +133,7 @@ function start(){
     WP.modal({title:'Remove Passenger?',body:'<p>'+message+'</p>',actions:[{label:'Keep Passenger'},
       {label:'Remove Passenger',cls:'danger-solid',onClick:()=>{
         const list=rows(), i=list.findIndex(x=>x.id===p.id), nextId=list[i+1]?.id||list[i-1]?.id||null;
-        WP.post('passenger_delete',{passenger_id:p.pid}).then(()=>WP.load('passengers')).then(()=>{
-          WP.logAdd('passenger',b.id,p.name+' removed',{action:'Removed passenger',targetType:'booking',targetId:b.id,
-            changes:[{field:'Passenger',before:p.name,after:'Removed'}]});
+        WP.post('passenger_delete',{passenger_id:p.pid,log:{changes:[{field:'Passenger',before:p.name,after:'Removed'}]}}).then(()=>WP.load('passengers')).then(()=>{
           S.selected=nextId;WP.toast('Passenger removed');render();
         },e=>WP.toastError(e.message));
       }}]});

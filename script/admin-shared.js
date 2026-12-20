@@ -87,13 +87,13 @@
 
   /* ---------- data from the waypointgo database (api/admin.php) ---------- */
 
-  const K_LOG = 'wpg_admin_log', K_SETTINGS = 'wpg_admin_settings';
-  const cache = { me: null, pkgs: [], bookings: [], pax: [] };
+  const K_LOG = 'wpg_admin_log', K_SETTINGS = 'wpg_admin_settings';   // K_LOG: old browser-only log, cleared on sign-out
+  const cache = { me: null, pkgs: [], bookings: [], pax: [], log: [] };
 
   // The activity log and the booking-rule/payment settings have no table in the ERD yet,
   // so they are kept in this browser tab (sessionStorage) only.
-  const state = { log: get(K_LOG) || [], settings: get(K_SETTINGS) || {}, retentionMonths: 12 };
-  const save = () => put(K_LOG, state.log.slice(0, 500)) && put(K_SETTINGS, state.settings);
+  const state = { settings: get(K_SETTINGS) || {}, retentionMonths: 12 };
+  const save = () => put(K_SETTINGS, state.settings);
 
   const api = action => WPGApi.get('admin.php?action=' + action);
   const post = (action, body) => WPGApi.post('admin.php?action=' + action, body || {});
@@ -137,6 +137,9 @@
     })
   };
   const load = (...names) => Promise.all((names.length ? names : Object.keys(LOADERS)).map(n => LOADERS[n]()));
+  // The Activity Log (database): only the Activity Log page loads it.
+  const loadLog = () => api('activity').then(r => { cache.log = r.log; return r.log; });
+  const log = () => cache.log;
 
   const session = () => cache.me ? { user: 'director', id: cache.me.user_id, name: cache.me.full_name, email: cache.me.email, phone: cache.me.phone } : null;
   const me = () => api('me').then(r => r.user, () => null);
@@ -207,14 +210,11 @@
     });
   };
 
-  /* ---------- activity log (this browser tab only) ---------- */
+  /* ---------- activity log (saved in the database) ---------- */
 
-  const logAdd = (type, title, detail, meta={}) => {
-    const system = detail === 'System';
-    state.log = get(K_LOG) || state.log;   // the package editor (an iframe) may have added entries meanwhile
-    state.log.unshift({t:Date.now(),type,title,detail,actor:system?'System':(cache.me?.full_name||'Admin'),role:system?'':'Admin',...meta});
-    save();
-  };
+  /* Most actions are logged by the server in the same request (send  log: {title, detail, changes}  with it).
+     logAdd is only for settings that are still kept in this browser (booking rules, payment instructions). */
+  const logAdd = (action, title, detail, changes = []) => post('log', { action, title, detail, changes }).catch(() => {});
 
   const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
 
@@ -372,7 +372,7 @@
 
   window.WP = { $, $$, esc, peso, icon, art, state: () => state, save, session, me, setMe, boot, load, post, signIn, signOut, mount, refreshBadge, modal, toast, toastError, dropdown, quickSearch,
 
-    packages, pkgStatus, pkgById, fmtDate, fmtRange, bookings, bookingById, pendingCount, bookingRules, timeTone, fmtLeft, passengers, logAdd, ago, catOf, assetSrc, today };
+    packages, pkgStatus, pkgById, fmtDate, fmtRange, bookings, bookingById, pendingCount, bookingRules, timeTone, fmtLeft, passengers, logAdd, loadLog, log, ago, catOf, assetSrc, today };
 
 })();
 

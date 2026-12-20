@@ -203,15 +203,12 @@ function start(){
     if(status==='cancelled'&&(!['pending','confirmed','expired'].includes(b.status)||!reason))return;
     const before=pageRows().map(x=>x.id), index=before.indexOf(b.id);
     busy=true;foot.querySelectorAll('button').forEach(x=>x.disabled=true);
-    WP.post(status==='confirmed'?'booking_confirm':'booking_cancel',{booking_id:b.n})
+    // The server writes the Activity Log entry; the changes describe it for the Before/After view.
+    const log={changes:[{field:'Status',before:label(b.status),after:label(status)}].concat(reason?[{field:'Reason',before:'—',after:reason}]:[])};
+    WP.post(status==='confirmed'?'booking_confirm':'booking_cancel',{booking_id:b.n,reason,log})
       .then(()=>WP.load('bookings','packages','passengers'))
       .then(()=>{
         busy=false;
-        const action=status==='confirmed'?'Confirmed booking':'Cancelled booking';
-        WP.logAdd('booking',b.id,status==='confirmed'?'Invoice marked paid':'Reason: '+reason.toLowerCase(),{
-          action,targetType:'booking',targetId:b.id,changes:[{field:'Status',before:label(b.status),after:label(status)}]
-            .concat(reason?[{field:'Reason',before:'—',after:reason}]:[])
-        });
         WP.toast(b.id+' '+status);render();
         cancelling=false;
         if(status==='confirmed'){
