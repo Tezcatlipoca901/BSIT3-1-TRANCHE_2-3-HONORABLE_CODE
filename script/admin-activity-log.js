@@ -7,7 +7,7 @@ function start(){
     $('#activityCard').hidden=true;$('#activityDenied').hidden=false;return;
   }
   const categories=[['all','All'],['booking','Bookings'],['package','Packages'],['passenger','Passengers'],
-    ['team','Team and settings'],['signin','Sign-ins'],['system','System']];
+    ['inquiry','Questions'],['team','Team and settings'],['signin','Sign-ins'],['system','System']];
   const S={tab:'all',q:'',admin:'all',range:'all',page:1,expanded:new Set(),collapsed:new Set()};
   const size=20;
   const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -70,6 +70,7 @@ function start(){
       const p=WP.passengers().find(p=>p.id===l.targetId||p.name===l.target);
       if(p)return 'admin-passengers.html?p='+encodeURIComponent(p.id);
     }
+    if(l.targetType==='inquiry'&&l.targetId&&WP.inquiries().some(i=>String(i.id)===l.targetId))return 'admin-inquiries.html?i='+encodeURIComponent(l.targetId);
     return '';
   }
   function entries(){return WP.log().map(normalize).sort((a,b)=>b.t-a.t||a.index-b.index);}

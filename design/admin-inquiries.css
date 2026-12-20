@@ -1,0 +1,18 @@
+/* Admin Inquiries page. Layout, table and filters come from admin-activity-log.css. */
+.inquiry-card{display:flex;flex-direction:column;flex:1;min-height:0}
+.inquiry-row{cursor:pointer}
+.inquiry-row:focus-visible{outline:3px solid rgba(73,85,106,.35);outline-offset:-3px}
+.inquiry-table td small{display:block}
+.inquiry-snippet{max-width:420px;color:#33495f;line-height:1.45}
+
+/* Question window */
+.inquiry-detail h3{margin:18px 0 8px;font-size:16px}
+.inquiry-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 20px;padding:14px 16px;border:1px solid #e3e9ef;border-radius:8px;background:#f8fafc}
+.inquiry-meta > div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.inquiry-meta span{font-size:13px;color:#5b6f84}
+.inquiry-meta b,.inquiry-meta a{overflow-wrap:anywhere}
+.inquiry-meta small{color:#5b6f84}
+.inquiry-meta .pill{align-self:flex-start}
+.inquiry-message{margin:0;padding:14px 16px;border-left:4px solid #c9a961;background:#fffaf0;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.inquiry-hint{margin:12px 0 0;font-size:14px;color:#5b6f84}
+@media (max-width:760px){.inquiry-meta{grid-template-columns:1fr 1fr}}
