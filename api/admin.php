@@ -16,6 +16,8 @@
       POST admin.php?action=passenger_save     { passenger_id, full_name, age, note }
       POST admin.php?action=passenger_delete   { passenger_id }
       POST admin.php?action=account_save       { full_name, email, phone }   the signed-in admin's own details
+      GET  admin.php?action=inquiries          questions from the "Ask a Question" form (newest first)
+      POST admin.php?action=inquiry_status     { inquiry_id, status: new | replied | closed }
       GET  admin.php?action=activity           the Activity Log (newest first, last 2000 entries)
       POST admin.php?action=log                { action, title, detail?, changes? }   settings kept in the browser
 
@@ -528,6 +530,39 @@ switch ($act) {
         }
         log_activity($admin, 'passenger', 'Removed passenger', $p['invoice_ref'], $p['full_name'] . ' removed', 'booking', $p['invoice_ref'], $in);
         respond([]);
+
+    case 'inquiries':
+        $rows = q('SELECT iq.inquiry_id, iq.user_id, iq.full_name, iq.email, iq.phone, iq.message, iq.status,
+                          UNIX_TIMESTAMP(iq.submitted_at) * 1000 AS t, p.package_id, p.nation_name
+                     FROM inquiries iq LEFT JOIN tour_packages p ON p.package_id = iq.package_id
+                    ORDER BY iq.submitted_at DESC, iq.inquiry_id DESC LIMIT 2000')->fetchAll();
+        respond(['inquiries' => array_map(fn($r) => [
+            'id'         => (int)$r['inquiry_id'],
+            't'          => (int)$r['t'],
+            'name'       => $r['full_name'],
+            'email'      => $r['email'],
+            'phone'      => (string)$r['phone'],
+            'member'     => $r['user_id'] !== null,          // sent while signed in to a customer account
+            'package_id' => $r['package_id'] === null ? null : (int)$r['package_id'],
+            'nation'     => (string)$r['nation_name'],
+            'message'    => $r['message'],
+            'status'     => $r['status'],
+        ], $rows)]);
+
+    case 'inquiry_status':
+        $in     = body();
+        $id     = int_in($in, 'inquiry_id');
+        $status = (string)($in['status'] ?? '');
+        if (!in_array($status, ['new', 'replied', 'closed'], true)) fail('Choose a valid status.');
+        $iq = q('SELECT full_name, status FROM inquiries WHERE inquiry_id = ?', [$id])->fetch();
+        if (!$iq) fail('Question not found.', 404);
+        if ($iq['status'] !== $status) {
+            q('UPDATE inquiries SET status = ? WHERE inquiry_id = ?', [$status, $id]);
+            $labels = ['new' => 'Reopened question', 'replied' => 'Marked question replied', 'closed' => 'Closed question'];
+            log_activity($admin, 'inquiry', $labels[$status], $iq['full_name'], 'Status: ' . $iq['status'] . ' → ' . $status,
+                         'inquiry', $id, $in);
+        }
+        respond(['status' => $status]);
 
     case 'activity':
         $rows = q('SELECT log_id, actor_name, category, action, title, detail, target_type, target_id, changes,

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inquiries · waypointgo.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-compact.css">
+<link rel="stylesheet" href="../design/admin-activity-log.css">
+<link rel="stylesheet" href="../design/admin-inquiries.css?v=20261221">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <main class="page activity-page">
+    <section class="activity-card inquiry-card">
+      <div class="activity-page-head"><h1>Inquiries</h1></div>
+      <div class="activity-toolbar">
+        <div class="activity-tabs admin-filter-tabs" id="inqTabs" aria-label="Question status"></div>
+        <div class="activity-filters">
+          <label class="admin-search"><span class="admin-search-icon" id="inqSearchIcon"></span><input class="input" type="search" id="inqSearch" placeholder="Name, email or question" aria-label="Search questions"></label>
+          <select class="select" id="inqPkg" aria-label="Filter by package"><option value="">All Packages</option></select>
+        </div>
+      </div>
+      <div class="activity-count" id="inqCount" aria-live="polite"></div>
+      <div class="activity-table-wrap">
+        <table class="activity-table inquiry-table">
+          <thead><tr><th>Received</th><th>From</th><th>Package</th><th>Question</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead>
+          <tbody id="inqRows"></tbody>
+        </table>
+      </div>
+      <footer class="activity-footer"><span>Questions sent from the "Ask a Question" form on the website.</span><div><span id="inqPage"></span><button class="btn" id="inqPrev" aria-label="Previous page"></button><button class="btn" id="inqNext" aria-label="Next page"></button></div></footer>
+    </section>
+  </main>
+</div>
+<script src="../script/api.js"></script>
+<script src="../script/admin-shared.js?v=20261221"></script>
+<script src="../script/admin-inquiries.js?v=20261221"></script>
+</body>
+</html>

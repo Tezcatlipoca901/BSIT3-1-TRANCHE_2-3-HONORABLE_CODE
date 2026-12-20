@@ -88,7 +88,7 @@
   /* ---------- data from the waypointgo database (api/admin.php) ---------- */
 
   const K_LOG = 'wpg_admin_log', K_SETTINGS = 'wpg_admin_settings';   // K_LOG: old browser-only log, cleared on sign-out
-  const cache = { me: null, pkgs: [], bookings: [], pax: [], log: [] };
+  const cache = { me: null, pkgs: [], bookings: [], pax: [], inq: [], log: [] };
 
   // The activity log and the booking-rule/payment settings have no table in the ERD yet,
   // so they are kept in this browser tab (sessionStorage) only.
@@ -134,7 +134,9 @@
         id: String(p.id), pid: p.id, name: p.name, age: p.age, notes: p.notes, booking: p.booking,
         pkg: String(p.package_id), booker: p.booker, phone: p.phone || '', email: p.email || '', date: p.date
       }));
-    })
+    }),
+    // Questions from the "Ask a Question" form (inquiries table).
+    inquiries: () => api('inquiries').then(r => { cache.inq = r.inquiries; })
   };
   const load = (...names) => Promise.all((names.length ? names : Object.keys(LOADERS)).map(n => LOADERS[n]()));
   // The Activity Log (database): only the Activity Log page loads it.
@@ -210,6 +212,11 @@
     });
   };
 
+  /* ---------- inquiries ---------- */
+
+  const inquiries = () => cache.inq;
+  const newInquiryCount = () => cache.inq.filter(q => q.status === 'new').length;
+
   /* ---------- activity log (saved in the database) ---------- */
 
   /* Most actions are logged by the server in the same request (send  log: {title, detail, changes}  with it).
@@ -226,7 +233,7 @@
 
   /* ---------- shell ---------- */
 
-  const NAV = [['dashboard', 'chart', 'Dashboard', 'admin-dashboard.html'], ['bookings', 'ticket', 'Bookings', 'admin-bookings.html'], ['packages', 'box', 'Tour Packages', 'admin-packages.html'], ['passengers', 'users', 'Passengers', 'admin-passengers.html'], ['activity', 'notes', 'Activity Log', 'admin-activity-log.html']];
+  const NAV = [['dashboard', 'chart', 'Dashboard', 'admin-dashboard.html'], ['bookings', 'ticket', 'Bookings', 'admin-bookings.html'], ['packages', 'box', 'Tour Packages', 'admin-packages.html'], ['passengers', 'users', 'Passengers', 'admin-passengers.html'], ['inquiries', 'mail', 'Inquiries', 'admin-inquiries.html'], ['activity', 'notes', 'Activity Log', 'admin-activity-log.html']];
 
   function mount(active) {
 
@@ -236,11 +243,11 @@
 
     $('#sidebar').innerHTML = `<a class="sb-logo" href="admin-dashboard.html" aria-label="waypointgo."><img src="../assets/logo-mark.png" alt=""></a><div class="sb-rule"></div>
 
-      <nav class="sb-nav">${NAV.filter(n=>n[0]!=='activity'||s.user==='director').map(n => `<a class="nav-btn${n[0] === active ? ' active' : ''}" href="${n[3]}" data-tip="${n[2]}" aria-label="${n[2]}">${icon(n[1])}${n[0] === 'bookings' ? '<span class="nav-badge" id="navBadge"></span>' : ''}</a>`).join('')}</nav>
+      <nav class="sb-nav">${NAV.filter(n=>n[0]!=='activity'||s.user==='director').map(n => `<a class="nav-btn${n[0] === active ? ' active' : ''}" href="${n[3]}" data-tip="${n[2]}" aria-label="${n[2]}">${icon(n[1])}${n[0] === 'bookings' ? '<span class="nav-badge" id="navBadge"></span>' : n[0] === 'inquiries' ? '<span class="nav-badge" id="navInqBadge"></span>' : ''}</a>`).join('')}</nav>
 
       <div class="sb-bottom"><a class="nav-btn" href="#" data-tip="Settings" aria-label="Settings" id="settingsBtn">${icon('settings')}</a><button class="nav-btn" data-tip="Sign out" aria-label="Sign out" id="signOut">${icon('logout')}</button></div>`;
 
-    const pageNames = { dashboard: 'Dashboard', bookings: 'Bookings', packages: 'Tour Packages', passengers: 'Passengers', activity: 'Activity Log', settings:'Settings' };
+    const pageNames = { dashboard: 'Dashboard', bookings: 'Bookings', packages: 'Tour Packages', passengers: 'Passengers', inquiries: 'Inquiries', activity: 'Activity Log', settings:'Settings' };
 
     const pageName = pageNames[active] || 'Dashboard';
 
@@ -268,7 +275,11 @@
 
   }
 
-  function refreshBadge() { const b = $('#navBadge'); if (!b) return; const n = pendingCount(); b.textContent = n; b.style.display = n ? '' : 'none'; }
+  function refreshBadge() {
+    [['#navBadge', pendingCount()], ['#navInqBadge', newInquiryCount()]].forEach(([sel, n]) => {
+      const b = $(sel); if (!b) return; b.textContent = n; b.style.display = n ? '' : 'none';
+    });
+  }
 
 
 
@@ -332,7 +343,7 @@
 
     const ov = document.createElement('div'); ov.className = 'overlay';
 
-    ov.innerHTML = `<div class="modal palette"><label class="admin-search"><span class="admin-search-icon">${icon('search')}</span><input class="input" type="search" placeholder="Search Bookings, packages or passengers…" aria-label="Quick Search"></label><ul></ul></div>`;
+    ov.innerHTML = `<div class="modal palette"><label class="admin-search"><span class="admin-search-icon">${icon('search')}</span><input class="input" type="search" placeholder="Search Bookings, packages, passengers or questions…" aria-label="Quick Search"></label><ul></ul></div>`;
 
     document.body.appendChild(ov);
 
@@ -356,6 +367,8 @@
 
       passengers().filter(p => p.name.toLowerCase().includes(q)).slice(0, 4).forEach(p => rows.push([esc(p.name), 'Passenger · ' + esc(p.booking), `admin-passengers.html?p=${encodeURIComponent(p.id)}`]));
 
+      inquiries().filter(i => (i.name + ' ' + i.email).toLowerCase().includes(q)).slice(0, 3).forEach(i => rows.push([esc(i.name), 'Question · ' + esc(i.email), `admin-inquiries.html?i=${i.id}`]));
+
       ul.innerHTML = rows.length ? rows.map(r => `<li><button data-href="${r[2]}"><span>${r[0]}</span><small>${r[1]}</small></button></li>`).join('') : '<div class="empty">No matches.</div>';
 
     };
@@ -372,7 +385,8 @@
 
   window.WP = { $, $$, esc, peso, icon, art, state: () => state, save, session, me, setMe, boot, load, post, signIn, signOut, mount, refreshBadge, modal, toast, toastError, dropdown, quickSearch,
 
-    packages, pkgStatus, pkgById, fmtDate, fmtRange, bookings, bookingById, pendingCount, bookingRules, timeTone, fmtLeft, passengers, logAdd, loadLog, log, ago, catOf, assetSrc, today };
+    packages, pkgStatus, pkgById, fmtDate, fmtRange, bookings, bookingById, pendingCount, bookingRules, timeTone, fmtLeft, passengers,
+    inquiries, newInquiryCount, logAdd, loadLog, log, ago, catOf, assetSrc, today };
 
 })();
 

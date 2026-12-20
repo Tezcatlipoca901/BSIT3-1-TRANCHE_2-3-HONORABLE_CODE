@@ -42,6 +42,12 @@ Every POST needs the `X-CSRF-Token` header; `script/api.js` adds it for you (use
 - Public forms are rate limited per IP address: 5 inquiries per 15 minutes, 5 sign-ups per hour.
   Sign-in: 5 wrong passwords per email in 15 minutes. The counters are files in PHP's temp folder.
 
+## Admin Inquiries
+
+Questions sent with the "Ask a Question" form are saved in `inquiries` and listed on the admin **Inquiries** page
+(`admin.php?action=inquiries`). Each one is **new**, **replied** or **closed** (`inquiry_status`). Replies are written
+in the admin's own email app (a `mailto:` link with the question quoted); the site does not send email itself.
+
 ## Admin Activity Log
 
 Every admin action that changes something, plus sign-ins, sign-outs and failed sign-ins, writes one row
