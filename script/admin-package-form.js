@@ -17,15 +17,14 @@ function start(){
   const day=()=>({title:'',description:'',hotel:'',noOvernight:false});
   const item=()=>({name:'',description:'',photo:blankPhoto()});
   const places={Mondstadt:1,Liyue:1,Inazuma:1,Sumeru:1,Natlan:1,Fontaine:1,Snezhnaya:1};
-  // Turn a package from the database into the editor's shape. The cover image, "what is included" and the
-  // hotel photo/caption have no columns in the ERD, so they start from the nation's artwork and are not saved.
+  // Turn a package from the database into the editor's shape. "What is included" has no column in the ERD,
+  // so it always shows the four inclusions every expedition has and is not saved.
   function fromDb(p){
-    const slug=p.nation.toLowerCase(), src=['mondstadt','liyue','inazuma','sumeru','natlan','fontaine','snezhnaya'].includes(slug)?'../assets/'+slug+'.png':'';
     const photo=(path,alt)=>({src:WP.assetSrc(path),alt:path?alt:'',name:path?path.split('/').pop():''});
     const item=x=>({id:x.id,name:x.name,description:x.description||'',photo:photo(x.image,x.name)});
-    const days=p.itinerary||[];
-    return {description:p.description||'',cover:{src,alt:src?'Landscape illustration of '+p.nation:'',name:src?slug+'.png':''},
-      included:inclusions.slice(),hotel:{name:days.map(d=>d.hotel).find(Boolean)||'',photo:blankPhoto(),caption:''},
+    const days=p.itinerary||[], h=p.hotel||{};
+    return {description:p.description||'',cover:photo(p.cover,'Cover image of '+p.nation),
+      included:inclusions.slice(),hotel:{name:h.name||days.map(d=>d.hotel).find(Boolean)||'',photo:photo(h.image,h.name||'Hotel photo'),caption:h.caption||''},
       itinerary:days.map((d,i)=>({title:d.title,description:d.description,hotel:d.hotel||'',noOvernight:!d.hotel&&i===days.length-1})),
       places:(p.places||[]).map(item),delicacies:(p.delicacies||[]).map(item)};
   }
@@ -60,6 +59,9 @@ function start(){
     if(s===0){
       if(!textOk(data.nation)||!textOk(data.subtitle))e.push('Add a nation and subtitle.');
       if(!textOk(data.description))e.push('Add a short description.');
+      if(!photoOk(data.cover))e.push('Add a cover image and its description.');
+      if(data.hotel.photo.src&&!textOk(data.hotel.photo.alt))e.push('Add a description for the hotel photo.');
+      if(data.included.includes('Stays')&&(!textOk(data.hotel.name)||!photoOk(data.hotel.photo)||!textOk(data.hotel.caption)))e.push('Complete the hotel name, photo, image description and caption.');
     }
     if(s===1){
       if(data.itinerary.length!==+data.days||!+data.days)e.push('Itinerary: '+data.itinerary.length+' of '+(data.days||'the required')+' days.');
@@ -121,7 +123,7 @@ function start(){
   }
   function basics(){
     const nations=[...new Set([...Object.keys(places),...WP.packages().map(p=>p.nation),data.nation].filter(Boolean))].sort();
-    return '<h2>Basics</h2><p class="wizard-hint">The cover image, what is included and the hotel section are not saved to the database yet (the ERD has no columns for them). Overnight hotels are saved per day in the itinerary.</p><div class="wizard-basics-columns"><div class="wizard-basics-fields"><div class="wizard-field"><label>Nation<select class="select" data-path="nation"><option value="">Select a nation</option>'+
+    return '<h2>Basics</h2><p class="wizard-hint">"What is included" is not saved to the database yet (the ERD has no column for it). The hotel here is the "base for the expedition" box on the nation page; overnight stays are set per day in the itinerary.</p><div class="wizard-basics-columns"><div class="wizard-basics-fields"><div class="wizard-field"><label>Nation<select class="select" data-path="nation"><option value="">Select a nation</option>'+
       nations.map(n=>'<option'+(n===data.nation?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label></div>'+
       field('Subtitle','subtitle')+field('Description','description',{area:true,max:500})+'</div>'+
       '<div class="wizard-basics-cover">'+photoField('Cover image','cover')+'</div></div><div class="wizard-section"><h3>What is included</h3><div class="wizard-checks">'+
@@ -287,11 +289,13 @@ function start(){
       active:data.catalogStatus==='active'&&!data.archived,
       departures:data.departures.filter(d=>validDate(d.start)).map(d=>({id:d.id||0,start:d.start,seats:+d.seats||0})),
       itinerary:data.itinerary.map(d=>({title:(d.title||'').trim(),description:(d.description||'').trim(),hotel:d.noOvernight?'':(d.hotel||'').trim()})),
-      places:data.places.map(packItem),delicacies:data.delicacies.map(packItem)};
+      places:data.places.map(packItem),delicacies:data.delicacies.map(packItem),
+      cover:imagePath({photo:data.cover}),
+      hotel:{name:(data.hotel.name||'').trim(),caption:(data.hotel.caption||'').trim(),image:imagePath({photo:data.hotel.photo})}};
     saving=true;$('#next').disabled=$('#save').disabled=true;
     WP.post('package_save',payload).then(r=>{
       const savedId=String(r.package_id);
-      const changes=existing?['nation','subtitle','description','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
+      const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
         .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
       const priceChanged=existing&&+before.price!==+payload.price;
       if(!existing||changes.length)WP.logAdd('package',title,priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):

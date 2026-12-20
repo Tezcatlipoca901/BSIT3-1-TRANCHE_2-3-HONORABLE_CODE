@@ -8,7 +8,6 @@ function start(){
   const S={tab:'all',nation:'',sort:'soon',q:new URLSearchParams(location.search).get('q')||''};
   $('#topSearch').value=S.q;
   const TABS=[['all','All'],['active','Active'],['sold-out','Sold Out'],['draft','Draft'],['inactive','Inactive'],['archived','Archived']];
-  const imageNames=new Set(['mondstadt','liyue','inazuma','sumeru','natlan','fontaine','snezhnaya']);
   const descriptions={
     Mondstadt:'Explore the city of freedom, its windmills, and the rolling countryside.',
     Liyue:'Discover a bustling harbor, stone terraces, and mountain views.',
@@ -34,8 +33,8 @@ function start(){
     $('#tabs').innerHTML=TABS.map(t=>`<button class="tab admin-filter-tab${S.tab===t[0]?' active':''}" data-t="${t[0]}" aria-pressed="${S.tab===t[0]}">${t[1]} (${cnt(t[0])})</button>`).join('');
     const rows=list();
     $('#grid').innerHTML=rows.map(p=>{
-      const st=WP.pkgStatus(p),left=Math.max(0,p.seats-p.booked),slug=p.nation.toLowerCase();
-      const image=p.imageData?`<img class="pk-cover-image" src="${esc(p.imageData)}" alt="">`:p.imageRemoved?'':imageNames.has(slug)?`<img class="pk-cover-image" src="../assets/${slug}.png" alt="">`:'';
+      const st=WP.pkgStatus(p),left=Math.max(0,p.seats-p.booked);
+      const image=p.cover?`<img class="pk-cover-image" src="${esc(WP.assetSrc(p.cover))}" alt="">`:'';
       return `<article class="pk-card pk-cover" data-id="${p.id}">
         ${image}<div class="pk-cover-shade"></div>
         <span class="pill pk-status ${st}"><i class="dot"></i>${label[st]}</span>

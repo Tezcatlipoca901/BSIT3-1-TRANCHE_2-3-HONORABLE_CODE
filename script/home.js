@@ -27,7 +27,25 @@
     });
   }
 
-  WPGApi.get('catalog.php?action=departures').then(function (data) { loadCatalog(data); start(); }, function (e) {
+  // Nation cards: price, duration and tagline from the database. A cover image uploaded in the admin replaces
+  // the card artwork (the default covers are already part of the page's sprite image).
+  function updateCards(packages) {
+    packages.forEach(function (p) {
+      var link = document.querySelector('.nation-card__link[href="' + p.nation.toLowerCase() + '.html"]');
+      var card = link && link.closest('.nation-card');
+      if (!card) return;
+      var meta = card.querySelector('.nation-card__meta'), tag = card.querySelector('.nation-card__tag'), price = card.querySelector('.nation-card__price');
+      if (meta) meta.innerHTML = '<img src="../assets/icon-time.png" alt="">' + p.days + ' Days / ' + p.nights + ' Nights';
+      if (tag && p.tagline) tag.textContent = p.tagline;
+      if (price) price.innerHTML = '<span>₱</span>' + Number(p.price).toLocaleString('en-US') + '<small>per pax</small>';
+      if (p.cover && p.cover.indexOf('assets/uploads/') === 0) {
+        card.style.setProperty('--cover', 'url("../' + p.cover.replace(/["\\]/g, '') + '")');
+        card.classList.add('has-cover');
+      }
+    });
+  }
+
+  WPGApi.get('catalog.php?action=departures').then(function (data) { loadCatalog(data); updateCards(data.packages); start(); }, function (e) {
     var err = document.getElementById('s-error');
     if (err) { err.textContent = 'Could not load available dates: ' + e.message; err.hidden = false; }
   });

@@ -60,6 +60,10 @@ CREATE TABLE tour_packages (
   duration_days     TINYINT UNSIGNED NOT NULL,
   duration_nights   TINYINT UNSIGNED NOT NULL,
   is_active         BOOLEAN       NOT NULL DEFAULT TRUE,
+  cover_image_path  VARCHAR(255)  NULL,                -- package card picture (admin + home page)
+  hotel_name        VARCHAR(100)  NULL,                -- the "base for the expedition" box on the nation page
+  hotel_image_path  VARCHAR(255)  NULL,
+  hotel_caption     VARCHAR(150)  NULL,
   updated_by        INT UNSIGNED  NULL,                -- admin who last edited it
   UNIQUE KEY uq_packages_nation (nation_name),
   CONSTRAINT fk_packages_updated_by FOREIGN KEY (updated_by)
@@ -516,6 +520,20 @@ INSERT INTO tour_packages (nation_name, package_name, tagline, description, pric
   ('Snezhnaya', 'Snezhnaya Expedition', 'The Eternal White Tundra',
    'A majestic winter expedition exploring frosted architectural marvels, grand palaces, and cozy alpine chalets under the aurora.',
    22000.00, 5, 4);
+
+-- Package pictures and the hotel box shown on each nation page (images live in assets/).
+UPDATE tour_packages p
+  JOIN (SELECT 'Mondstadt' AS n, 'Goth Grand Hotel' AS h, 'Your base for the expedition' AS c
+        UNION ALL SELECT 'Liyue', 'Wangshu Inn', 'Your base for the expedition'
+        UNION ALL SELECT 'Inazuma', 'Komore Teahouse Suites', 'Your base for the expedition'
+        UNION ALL SELECT 'Sumeru', 'Wikala Funduq', 'Your base for the expedition'
+        UNION ALL SELECT 'Natlan', 'Toyac Springs', 'Natlan'
+        UNION ALL SELECT 'Fontaine', 'Hotel Bouffes d''Ete', 'Breakfast and Wi-Fi included'
+        UNION ALL SELECT 'Snezhnaya', 'Moreposok', 'Frost-bound valleys') x ON x.n = p.nation_name
+   SET p.cover_image_path = CONCAT('assets/', LOWER(p.nation_name), '.png'),
+       p.hotel_name       = x.h,
+       p.hotel_image_path = CONCAT('assets/', LOWER(p.nation_name), '/itinerary.jpg'),
+       p.hotel_caption    = x.c;
 
 -- Departures: dates and seat counts from SCHEDULE / DEFAULT_SLOTS / DATE_SLOT_OVERRIDES in script/form.js.
 -- ERD rule: return_date = departure_date + the package's nights.

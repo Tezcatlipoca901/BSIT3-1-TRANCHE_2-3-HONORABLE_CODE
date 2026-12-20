@@ -114,7 +114,8 @@
           date: (upcoming[0] || p.departures[0] || {}).start || '',
           bookingCount: sum(p.departures, d => d.bookings),
           catalogStatus: p.active ? 'active' : 'inactive', archived: false,
-          itinerary: p.itinerary, places: p.places, delicacies: p.delicacies
+          itinerary: p.itinerary, places: p.places, delicacies: p.delicacies,
+          cover: p.cover, hotel: p.hotel
         };
       });
     }),

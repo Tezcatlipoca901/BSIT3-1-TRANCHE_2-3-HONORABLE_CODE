@@ -8,7 +8,8 @@
       POST admin.php?action=booking_cancel     { booking_id }
       GET  admin.php?action=packages           packages with departures, itinerary, places and delicacies
       POST admin.php?action=package_save       { package_id?, nation, subtitle, description, days, nights, price,
-                                                 active, departures[], itinerary[], places[], delicacies[] }
+                                                 active, cover, hotel{name,image,caption},
+                                                 departures[], itinerary[], places[], delicacies[] }
       POST admin.php?action=package_status     { package_id, active }
       POST admin.php?action=package_delete     { package_id }
       GET  admin.php?action=passengers
@@ -109,6 +110,8 @@ function package_rows(): array
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
             'active'      => (bool)$p['is_active'],
+            'cover'       => (string)$p['cover_image_path'],
+            'hotel'       => ['name' => (string)$p['hotel_name'], 'image' => (string)$p['hotel_image_path'], 'caption' => (string)$p['hotel_caption']],
             'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [],
         ];
     }
@@ -230,6 +233,9 @@ switch ($act) {
         $nights = int_in($in, 'nights');
         $price  = (float)($in['price'] ?? 0);
         $active = !empty($in['active']);
+        $hotelIn = is_array($in['hotel'] ?? null) ? $in['hotel'] : [];
+        $hName  = str_in($hotelIn, 'name', 100);
+        $hCap   = str_in($hotelIn, 'caption', 150);
         $deps   = is_array($in['departures'] ?? null) ? $in['departures'] : [];
         $days_in   = is_array($in['itinerary'] ?? null) ? $in['itinerary'] : [];
         $places    = is_array($in['places'] ?? null) ? $in['places'] : [];
@@ -252,21 +258,30 @@ switch ($act) {
             $clean[$date] = ['id' => (int)($d['id'] ?? 0), 'date' => $date, 'seats' => $seats];
         }
 
+        // Cover and hotel photos: a kept path or a newly uploaded image (saved to assets/uploads/).
+        $cover  = save_photo((string)($in['cover'] ?? ''));
+        $hImage = save_photo((string)($hotelIn['image'] ?? ''));
+        $null   = fn($v) => $v === '' ? null : $v;
+
         $pdo = db();
         try {
             $pdo->beginTransaction();
             if ($pkgId) {
                 if (!q('SELECT 1 FROM tour_packages WHERE package_id = ?', [$pkgId])->fetchColumn()) fail('Package not found.', 404);
                 q('UPDATE tour_packages SET nation_name = ?, tagline = ?, description = ?, price_per_person = ?,
-                          duration_days = ?, duration_nights = ?, is_active = ?, updated_by = ? WHERE package_id = ?',
-                  [$nation, $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $admin['user_id'], $pkgId]);
+                          duration_days = ?, duration_nights = ?, is_active = ?, cover_image_path = ?,
+                          hotel_name = ?, hotel_image_path = ?, hotel_caption = ?, updated_by = ? WHERE package_id = ?',
+                  [$nation, $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $null($cover),
+                   $null($hName), $null($hImage), $null($hCap), $admin['user_id'], $pkgId]);
                 // ERD rule: return_date = departure_date + nights, so keep every departure in step.
                 q('UPDATE departures SET return_date = departure_date + INTERVAL ? DAY WHERE package_id = ?', [$nights, $pkgId]);
             } else {
                 q('INSERT INTO tour_packages (nation_name, package_name, tagline, description, price_per_person,
-                                              duration_days, duration_nights, is_active, updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                  [$nation, $nation . ' Expedition', $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $admin['user_id']]);
+                                              duration_days, duration_nights, is_active, cover_image_path,
+                                              hotel_name, hotel_image_path, hotel_caption, updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                  [$nation, $nation . ' Expedition', $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $null($cover),
+                   $null($hName), $null($hImage), $null($hCap), $admin['user_id']]);
                 $pkgId = (int)$pdo->lastInsertId();
             }
 

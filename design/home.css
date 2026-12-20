@@ -1034,3 +1034,9 @@ html.is-signed-in .nav-cta { right: 120px; }
 @media (min-width: 641px) and (max-width: 719px) {
   .nav-cta { display: none; }   /* no room for it next to Sign In at this width */
 }
+
+/* A cover image uploaded in the admin (home.js sets --cover) replaces the card's sprite artwork. */
+.nation-card.has-cover { background: var(--cover) center / cover no-repeat; }
+@media (max-width: 1299px) {
+  .nation-card.has-cover::before { background: var(--cover) center / cover no-repeat; }
+}
