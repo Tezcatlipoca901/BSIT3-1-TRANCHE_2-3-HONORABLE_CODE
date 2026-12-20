@@ -5,28 +5,43 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bookings · waypointgo.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-compact.css">
 <link rel="stylesheet" href="../design/admin-bookings.css">
 </head>
 <body>
 <aside class="sidebar" id="sidebar"></aside>
 <div class="main">
   <header class="topbar" id="topbar"></header>
-  <div class="subbar"><div class="crumbs"><b>Bookings</b></div><label class="searchbox"><span id="icS"></span><input id="topSearch" placeholder="Search bookings..." aria-label="Search bookings"></label></div>
-  <section class="panel fit">
-    <div class="p-head"><div><h1>Booking queue</h1><p>Review payments and manage tour reservations.</p></div><span class="pill sample">Live data</span></div>
-    <div class="toolbar"><div class="tabs" id="tabs"></div><div class="menu-wrap"><button class="hint" id="sortBtn"><span id="icSort"></span><span id="sortLbl">Most urgent first</span></button></div></div>
-    <div class="filters">
-      <div class="field-box grow"><span id="icQ"></span><input class="input" id="q" placeholder="INV-XXXX, client, nation or package" aria-label="Filter bookings"></div>
-      <div class="field-box sel"><select class="select" id="pkg" aria-label="Package"><option value="">Package</option></select><span id="icD1"></span></div>
-      <div class="menu-wrap"><button class="field-btn" id="dateBtn"><span id="icCal"></span><span id="dateLbl">Date range</span><span id="icD2"></span></button></div>
-    </div>
-    <div class="tbl-wrap"><div class="tbl" id="tbl"></div></div>
-    <div class="pager"><span id="count"></span><div class="pg"><button id="prev" aria-label="Previous page"></button><span class="cur" id="cur">1</span><button id="next" aria-label="Next page"></button></div></div>
+  <main class="booking-page">
+    <section class="booking-panel">
+      <div class="booking-page-head"><h1>Bookings</h1></div>
+      <div class="booking-filter-row">
+      <div class="booking-tabs admin-filter-tabs" id="tabs" aria-label="Booking status"></div>
+      <div class="booking-filters">
+        <label class="booking-search admin-search"><span class="admin-search-icon" id="searchIcon"></span><input class="input" type="search" id="q" placeholder="Invoice number, client, nation or package" aria-label="Search Bookings"></label>
+        <label><span class="sr-only">Package</span><select id="pkg" class="select"><option value="">All Packages</option></select></label>
+        <label><span class="sr-only">Date Range</span><select id="date" class="select"><option value="all">Date Range</option><option value="today">Today</option><option value="7d">Last 7 Days</option><option value="30d">Last 30 Days</option><option value="custom">Custom Range</option></select></label>
+        <label><span class="sr-only">Sort Bookings</span><select id="sort" class="select"></select></label>
+      </div>
+      </div>
+      <div class="booking-custom-dates" id="customDates" hidden>
+        <label>From <input type="date" id="dateFrom" class="input"></label>
+        <label>To <input type="date" id="dateTo" class="input"></label>
+      </div>
+      <div class="booking-grid" id="grid"></div>
+      <div class="booking-pager"><span id="count" aria-live="polite"></span><div class="booking-pages"><button id="prev" aria-label="Previous Page"></button><button id="next" aria-label="Next Page"></button></div></div>
+    </section>
+  </main>
+</div>
+<div class="booking-overlay" id="bookingOverlay" hidden>
+  <section class="booking-dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <header class="booking-dialog-head" id="dialogHead"></header>
+    <div class="booking-dialog-body" id="dialogBody"></div>
+    <footer class="booking-dialog-foot" id="dialogFoot"></footer>
   </section>
 </div>
-<script src="../script/api.js"></script>
 <script src="../script/admin-shared.js"></script>
 <script src="../script/admin-bookings.js"></script>
 </body>

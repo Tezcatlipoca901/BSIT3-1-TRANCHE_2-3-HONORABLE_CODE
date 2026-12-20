@@ -3,26 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Activity log · waypointgo.</title>
+<title>Activity log Â· waypointgo.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../design/admin-shared.css">
 <link rel="stylesheet" href="../design/admin-activity-log.css">
+<link rel="stylesheet" href="../design/admin-compact.css">
 </head>
 <body>
 <aside class="sidebar" id="sidebar"></aside>
 <div class="main">
   <header class="topbar" id="topbar"></header>
-  <main class="page">
-    <div class="page-head">
-      <div><div class="eyebrow">Operations workspace</div><h1 class="h1">Activity log</h1><p class="lead">Review changes made during this demo session.</p></div>
-      <button class="qs" data-quick-search type="button"></button>
-    </div>
-    <section class="card log-card"><h2>Recent changes</h2><div id="log"></div></section>
-    <p class="foot-note"><span id="icShield"></span>Kept in this browser tab only · The activity log is not saved to the database yet.</p>
+  <main class="page activity-page">
+    <section class="activity-card" id="activityCard">
+      <div class="activity-page-head"><h1>Activity Log</h1></div>
+      <div class="activity-toolbar">
+      <div class="activity-tabs admin-filter-tabs" id="activityTabs" aria-label="Activity categories"></div>
+      <div class="activity-filters">
+        <label class="admin-search"><span class="admin-search-icon" id="activitySearchIcon"></span><input class="input" type="search" id="activitySearch" placeholder="Invoice, package or passenger" aria-label="Search activity"></label>
+        <select class="select" id="activityAdmin" aria-label="Filter by admin"></select>
+        <select class="select" id="activityRange" aria-label="Date range"><option value="all">All dates</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option><option value="custom">Custom range</option></select>
+        <div class="activity-custom" id="activityCustom" hidden><label>From <input class="input" type="date" id="activityFrom"></label><label>To <input class="input" type="date" id="activityTo"></label></div>
+      </div>
+      </div>
+      <div class="activity-count" id="activityCount" aria-live="polite"></div>
+      <div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th><th><span class="sr-only">Expand</span></th></tr></thead><tbody id="activityRows"></tbody></table></div>
+      <footer class="activity-footer"><span id="activityRetention"></span><div><span id="activityPage"></span><button class="btn" id="activityPrev" aria-label="Previous page"></button><button class="btn" id="activityNext" aria-label="Next page"></button></div></footer>
+    </section>
+    <section class="activity-card" id="activityDenied" hidden><h2>You do not have access to the Activity log</h2><a class="btn" href="admin-dashboard.html">Back to dashboard</a></section>
   </main>
 </div>
-<script src="../script/api.js"></script>
 <script src="../script/admin-shared.js"></script>
 <script src="../script/admin-activity-log.js"></script>
 </body>
