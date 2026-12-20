@@ -87,7 +87,7 @@ function start(){
   }
   function dateError(d,i){
     if(!validDate(d.start))return 'Choose a valid date.';
-    if(d.start<today()&&!d.locked)return 'This date is in the past.';
+    if(d.start<=today()&&!d.locked&&d.start!==d.original)return 'Choose a date after today.';   // the server refuses new past dates
     if(data.departures.some((x,j)=>j!==i&&x.start===d.start))return 'Already added. Choose a different date.';
     return '';
   }

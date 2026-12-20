@@ -212,6 +212,40 @@ function clear_login_failures(string $scope, string $identifier): void
     }
 }
 
+/* Rate limit for public forms (inquiries, sign-ups): at most $max uses per $window seconds per IP address.
+   Counts this use, or stops with 429 when the limit is reached. */
+function rate_limit(string $scope, int $max, int $window, string $message): void
+{
+    $ip   = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'wpg_rate_' . hash('sha256', $scope . '|' . $ip) . '.json';
+    $fp   = @fopen($file, 'c+');
+    if (!$fp) {
+        return;
+    }
+    $now = time();
+    $blocked = 0;
+    if (flock($fp, LOCK_EX)) {
+        $raw  = stream_get_contents($fp);
+        $hits = array_values(array_filter(is_string($raw) ? (json_decode($raw, true) ?: []) : [],
+                                          fn($t) => is_int($t) && $now - $t < $window));
+        if (count($hits) >= $max) {
+            $blocked = max(1, $window - ($now - min($hits)));
+        } else {
+            $hits[] = $now;
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($hits));
+            fflush($fp);
+        }
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+    if ($blocked) {
+        header('Retry-After: ' . $blocked);
+        fail($message, 429);
+    }
+}
+
 function str_in(array $in, string $key, int $max = 255): string
 {
     $v = trim((string)($in[$key] ?? ''));

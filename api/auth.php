@@ -1,6 +1,6 @@
 <?php
 /*  Customer accounts.
-      POST auth.php?action=register   { username, email, password }
+      POST auth.php?action=register   { username, email, password }   at most 5 sign-ups per hour per IP address
       POST auth.php?action=login      { email, password }
       POST auth.php?action=logout
       GET  auth.php?action=me          -> { user: {...} | null }
@@ -31,6 +31,7 @@ switch (action()) {
         if (strlen($pass) < 8)                  fail('Password must be at least 8 characters.');
         if (strlen($pass) > 72)                 fail('Password must be 72 characters or fewer.');
 
+        rate_limit('register', 5, 3600, 'Too many accounts were created from this connection. Please try again later.');
         if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) {
             fail('An account with this email already exists. Sign in instead.', 409);
         }
