@@ -3,6 +3,14 @@
    which also writes the Activity Log entry. Replies are sent from the admin's own email app (mailto link). */
 (function(){
   'use strict';
+// An old cached admin-shared.js has no inquiries: say so instead of showing an empty page.
+if(typeof WP.inquiries!=='function'){
+  const box=document.createElement('div');box.setAttribute('role','alert');
+  box.style.cssText='margin:16px;padding:14px 18px;border-radius:12px;background:#fdf1d6;color:#784600;font-weight:600';
+  box.textContent='This page was updated. Press Ctrl+F5 to load the newest version.';
+  (document.querySelector('main')||document.body).prepend(box);
+  return;
+}
 WP.boot('inquiries').then(ok=>{if(ok)start();});
 function start(){
   const {$,icon,esc}=WP;
