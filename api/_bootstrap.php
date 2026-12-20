@@ -278,3 +278,21 @@ function destroy_session(): void
 }
 
 const PAYMENT_METHODS = ['Credit Card', 'PayPal', 'Pay at Agency'];
+
+/* Package pictures with a fallback: a database that was set up without the picture columns filled in
+   (for example an old import plus a hand-made fix) still shows each nation's default artwork from assets/,
+   and the admin package editor can still save. Paths are relative to the project root. */
+function package_images(array $p): array
+{
+    $slug  = strtolower(preg_replace('/[^A-Za-z]/', '', (string)$p['nation_name']));
+    $root  = dirname(__DIR__) . '/';
+    $or    = fn($path, $default) => trim((string)$path) !== '' ? (string)$path : (is_file($root . $default) ? $default : '');
+    return [
+        'cover' => $or($p['cover_image_path'] ?? '', "assets/$slug.png"),
+        'hotel' => [
+            'name'    => (string)($p['hotel_name'] ?? ''),
+            'image'   => $or($p['hotel_image_path'] ?? '', "assets/$slug/itinerary.jpg"),
+            'caption' => trim((string)($p['hotel_caption'] ?? '')) !== '' ? (string)$p['hotel_caption'] : 'Your base for the expedition',
+        ],
+    ];
+}

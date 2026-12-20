@@ -149,8 +149,8 @@ function package_rows(): array
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
             'active'      => (bool)$p['is_active'],
-            'cover'       => (string)$p['cover_image_path'],
-            'hotel'       => ['name' => (string)$p['hotel_name'], 'image' => (string)$p['hotel_image_path'], 'caption' => (string)$p['hotel_caption']],
+            'cover'       => package_images($p)['cover'],
+            'hotel'       => package_images($p)['hotel'],
             'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [],
         ];
     }

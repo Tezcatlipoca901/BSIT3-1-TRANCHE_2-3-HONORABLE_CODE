@@ -16,7 +16,7 @@ switch (action()) {
         $packages = q(
             'SELECT package_id, nation_name AS nation, package_name, tagline, description,
                     price_per_person AS price, duration_days AS days, duration_nights AS nights,
-                    cover_image_path AS cover
+                    cover_image_path, nation_name
                FROM tour_packages
               WHERE is_active = 1
               ORDER BY package_id'
@@ -35,6 +35,8 @@ switch (action()) {
         $departures = q($sql . ' ORDER BY departure_date, nation_name', $params)->fetchAll();
 
         foreach ($packages as &$p) {
+            $p['cover'] = package_images($p)['cover'];
+            unset($p['cover_image_path'], $p['nation_name']);
             $p['package_id'] = (int)$p['package_id'];
             $p['price'] = (float)$p['price'];
             $p['days'] = (int)$p['days'];
@@ -59,8 +61,8 @@ switch (action()) {
             'price'       => (float)$p['price_per_person'],
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
-            'cover'       => (string)$p['cover_image_path'],
-            'hotel'       => ['name' => (string)$p['hotel_name'], 'image' => (string)$p['hotel_image_path'], 'caption' => (string)$p['hotel_caption']],
+            'cover'       => package_images($p)['cover'],
+            'hotel'       => package_images($p)['hotel'],
             'itinerary'   => q('SELECT day_number AS day, title, description, overnight_hotel AS hotel FROM itinerary_days
                                  WHERE package_id = ? ORDER BY day_number', [$id])->fetchAll(),
             'places'      => array_map(fn($s) => $s + ['x' => (float)$s['map_x'] / 100, 'y' => (float)$s['map_y'] / 100],

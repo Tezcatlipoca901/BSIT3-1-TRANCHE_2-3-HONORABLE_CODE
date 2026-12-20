@@ -82,7 +82,7 @@ When someone adds a file to `database/migrations/`, update your database in one 
   mysql -uroot -p waypointgo < database/migrations/003_activity_log.sql
   ```
 
-  Skip the ones you already ran (running 001 twice gives a "Duplicate column" error, which is harmless).
+  All three are safe to run again if you are not sure which ones you already ran.
 
 ## Something not working?
 
@@ -91,6 +91,7 @@ When someone adds a file to `database/migrations/`, update your database in one 
 | "Cannot connect to the database..." | Laragon is not started, or your MySQL password is missing or wrong in `api/config.local.php` (step 4). |
 | "Unknown database 'waypointgo'" or "Table ... doesn't exist" | Run step 3. |
 | "Unknown column ..." after a `git pull` | Your database is older than the code: see **Pulled new changes?** above. |
+| Tour packages have no pictures, or the editor says "Add a cover image" | Your database is older than the code: run step 3 again, or run migration `001` (it fills in the default pictures). |
 | "Incorrect email or password." with the demo accounts | Your database may have old data: run step 3 again. Check you used the right page (admin vs customer). |
 | The page opens but nothing loads | Make sure the address starts with `http://localhost/`. |
 | 404 Not Found | The project folder is not named `BSIT3-1-TRANCHE_2-3-HONORABLE_CODE` or not inside `C:\laragon\www`. |
