@@ -68,6 +68,8 @@ Demo accounts created by `database/waypointgo.sql`:
 - Admin accounts cannot be registered from the site; the admin above is the only one.
 - The customer demo account already has 2 bookings (one waiting for payment, one paid).
 - After 5 wrong passwords within 15 minutes you get "Too many failed sign-in attempts": wait up to 15 minutes and try again.
+- Testing sign-ups or the question form? One computer can create 5 accounts per hour and send 5 questions per
+  15 minutes. If you hit the limit, wait for that time to pass and try again.
 
 ## Pulled new changes? Update your database
 

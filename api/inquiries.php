@@ -1,6 +1,7 @@
 <?php
 /*  "Ask a Question" inquiry form (guests can send one too).
-      POST inquiries.php?action=create   { full_name, email, phone?, package?, message }   */
+      POST inquiries.php?action=create   { full_name, email, phone?, package?, message }
+    At most 5 inquiries per 15 minutes from one IP address.   */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -17,6 +18,8 @@ switch (action()) {
         if ($name === '')                                              fail('Please enter your name.');
         if (!preg_match('/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/', $email))  fail('Enter a valid email address.');
         if ($message === '' || mb_strlen($message) > 2000)             fail('Please write your question (up to 2000 characters).');
+
+        rate_limit('inquiry', 5, 900, 'You have sent several questions in a short time. Please wait a few minutes and try again.');
 
         $pkgId = $nation !== ''
             ? (q('SELECT package_id FROM tour_packages WHERE nation_name = ?', [$nation])->fetchColumn() ?: null)

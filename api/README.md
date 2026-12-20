@@ -36,6 +36,11 @@ Every POST needs the `X-CSRF-Token` header; `script/api.js` adds it for you (use
 - Customers can cancel only before the departure date (`sp_cancel_booking`). Admins cannot cancel a trip that
   has already ended.
 - A package or departure that has bookings cannot be deleted (make it inactive instead).
+- A package's days and nights cannot change while an upcoming or ongoing trip has an open booking.
+  Past departures are history and are never changed by the package editor.
+- New departure dates (and changed ones) must be after today.
+- Public forms are rate limited per IP address: 5 inquiries per 15 minutes, 5 sign-ups per hour.
+  Sign-in: 5 wrong passwords per email in 15 minutes. The counters are files in PHP's temp folder.
 
 ## Admin Activity Log
 

@@ -324,14 +324,27 @@ switch ($act) {
         try {
             $pdo->beginTransaction();
             if ($pkgId) {
-                if (!q('SELECT 1 FROM tour_packages WHERE package_id = ?', [$pkgId])->fetchColumn()) fail('Package not found.', 404);
+                $old = q('SELECT duration_days, duration_nights FROM tour_packages WHERE package_id = ? FOR UPDATE', [$pkgId])->fetch();
+                if (!$old) fail('Package not found.', 404);
+                // Booked travelers keep the trip length they paid for: days and nights cannot change while
+                // an upcoming or ongoing trip has an open booking.
+                if ((int)$old['duration_days'] !== $days || (int)$old['duration_nights'] !== $nights) {
+                    $open = (int)q("SELECT COUNT(*) FROM bookings b JOIN departures d ON d.departure_id = b.departure_id
+                                     WHERE d.package_id = ? AND d.return_date >= CURDATE() AND b.status IN ('pending','confirmed')",
+                                   [$pkgId])->fetchColumn();
+                    if ($open) {
+                        fail("This package has $open open booking(s) on upcoming trips, so its days and nights cannot change. "
+                           . 'Keep ' . $old['duration_days'] . ' days / ' . $old['duration_nights'] . ' nights, or cancel those bookings first.', 409);
+                    }
+                }
                 q('UPDATE tour_packages SET nation_name = ?, tagline = ?, description = ?, price_per_person = ?,
                           duration_days = ?, duration_nights = ?, is_active = ?, cover_image_path = ?,
                           hotel_name = ?, hotel_image_path = ?, hotel_caption = ?, updated_by = ? WHERE package_id = ?',
                   [$nation, $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $null($cover),
                    $null($hName), $null($hImage), $null($hCap), $admin['user_id'], $pkgId]);
-                // ERD rule: return_date = departure_date + nights, so keep every departure in step.
-                q('UPDATE departures SET return_date = departure_date + INTERVAL ? DAY WHERE package_id = ?', [$nights, $pkgId]);
+                // ERD rule: return_date = departure_date + nights, so keep upcoming departures in step (past ones are history).
+                q('UPDATE departures SET return_date = departure_date + INTERVAL ? DAY WHERE package_id = ? AND departure_date >= CURDATE()',
+                  [$nights, $pkgId]);
             } else {
                 q('INSERT INTO tour_packages (nation_name, package_name, tagline, description, price_per_person,
                                               duration_days, duration_nights, is_active, cover_image_path,
@@ -352,9 +365,17 @@ switch ($act) {
                 $existing[(int)$r['departure_id']] = $r;
             }
             $kept = [];
+            $today = date('Y-m-d');
             foreach ($clean as $d) {
                 if ($d['id'] && isset($existing[$d['id']])) {
                     $old = $existing[$d['id']];
+                    if ($old['departure_date'] < $today) {      // past departure: history, left exactly as it was
+                        $kept[$d['id']] = true;
+                        continue;
+                    }
+                    if ($d['date'] !== $old['departure_date'] && $d['date'] <= $today) {
+                        fail('Departure dates must be after today (' . $d['date'] . ' is not).');
+                    }
                     if ($d['seats'] < (int)$old['booked']) {
                         fail('Departure ' . $old['departure_date'] . ' has ' . $old['booked'] . ' travelers booked, so it needs at least that many seats.');
                     }
@@ -365,13 +386,16 @@ switch ($act) {
                       [$d['date'], $d['date'], $nights, $d['seats'], $d['id']]);
                     $kept[$d['id']] = true;
                 } else {
+                    if ($d['date'] <= $today) {
+                        fail('Departure dates must be after today (' . $d['date'] . ' is not).');
+                    }
                     q('INSERT INTO departures (package_id, departure_date, return_date, total_seats) VALUES (?, ?, ? + INTERVAL ? DAY, ?)',
                       [$pkgId, $d['date'], $d['date'], $nights, $d['seats']]);
                 }
             }
             foreach ($existing as $id => $r) {
                 // Past departures are history: they are not shown in the editor, so leave them alone.
-                if (isset($kept[$id]) || $r['departure_date'] < date('Y-m-d')) continue;
+                if (isset($kept[$id]) || $r['departure_date'] < $today) continue;
                 if ($r['n_bookings'] > 0) fail('Departure ' . $r['departure_date'] . ' has bookings, so it cannot be removed.');
                 q('DELETE FROM departures WHERE departure_id = ?', [$id]);
             }
