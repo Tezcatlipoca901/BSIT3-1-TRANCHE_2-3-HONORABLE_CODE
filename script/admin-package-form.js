@@ -1,6 +1,7 @@
 (function(){
   'use strict';
-  if(!WP.mount('packages'))return;
+WP.boot('packages').then(ok=>{if(ok)start();});
+function start(){
   const {$,$$,esc,icon,peso}=WP;
   const id=new URLSearchParams(location.search).get('id');
   const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
@@ -15,44 +16,35 @@
   const blankPhoto=()=>({src:'',alt:'',name:''});
   const day=()=>({title:'',description:'',hotel:'',noOvernight:false});
   const item=()=>({name:'',description:'',photo:blankPhoto()});
-  const places={
-    Mondstadt:[['Windrise','Dawn Winery','Stormterror’s Lair'],['Sweet Madame','Northern Apple Stew','Mondstadt Hash Brown']],
-    Liyue:[['Liyue Harbor','Qingce Village','Jueyun Karst'],['Mora Meat','Almond Tofu','Golden Shrimp Balls']],
-    Inazuma:[['Narukami Shrine','Inazuma City','Tatarasuna'],['Sakura Mochi','Onigiri','Tricolor Dango']],
-    Sumeru:[['Sumeru City','Pardis Dhyai','Aaru Village'],['Pita Pocket','Tandoori Roast Chicken','Samosa']],
-    Natlan:[['Hot Spring Hills','Children of Echoes','Coastal Trails'],['Saurian Crackers','Fried Corn','Mountain Chili']],
-    Fontaine:[['Court of Fontaine','Romaritime Harbor','Elynas'],['Fonta','Pate de Fruit','Fish and Chips']],
-    Snezhnaya:[['Winter Harbor','Snowfield Ridge','Northern Tundra'],['Borscht','Pirozhki','Winter Stew']]
-  };
-  function sample(p){
+  const places={Mondstadt:1,Liyue:1,Inazuma:1,Sumeru:1,Natlan:1,Fontaine:1,Snezhnaya:1};
+  // Turn a package from the database into the editor's shape. The cover image, "what is included" and the
+  // hotel photo/caption have no columns in the ERD, so they start from the nation's artwork and are not saved.
+  function fromDb(p){
     const slug=p.nation.toLowerCase(), src=['mondstadt','liyue','inazuma','sumeru','natlan','fontaine','snezhnaya'].includes(slug)?'../assets/'+slug+'.png':'';
-    const photo=()=>({src,alt:'Landscape illustration of '+p.nation,name:src?slug+'.png':''});
-    const sets=places[p.nation]||[[p.nation+' City','Scenic Trail','Harbor Walk'],['Local Soup','Market Rice','House Dessert']];
-    return {description:'Explore '+p.nation+' with local guides and discover its most memorable sights.',cover:photo(),included:['Regional transport','Stays','Selected meals'],
-      hotel:{name:p.nation+' Guest House',photo:photo(),caption:'Breakfast and Wi-Fi included'},
-      itinerary:Array.from({length:p.days},(_,i)=>({title:i===p.days-1?'Departure':i===0?'Arrival in '+p.nation:'Explore '+sets[0][(i-1)%3],
-        description:i===p.days-1?'Check out and return from the trip.':'Explore '+p.nation+' with the local guide.',hotel:i===p.days-1?'':p.nation+' Guest House',noOvernight:i===p.days-1})),
-      places:sets[0].map(n=>({name:n,description:'Explore '+n+' with a local guide.',photo:photo()})),
-      delicacies:sets[1].map(n=>({name:n,description:'A local dish served in '+p.nation+'.',photo:photo()}))};
+    const photo=(path,alt)=>({src:WP.assetSrc(path),alt:path?alt:'',name:path?path.split('/').pop():''});
+    const item=x=>({id:x.id,name:x.name,description:x.description||'',photo:photo(x.image,x.name)});
+    const days=p.itinerary||[];
+    return {description:p.description||'',cover:{src,alt:src?'Landscape illustration of '+p.nation:'',name:src?slug+'.png':''},
+      included:inclusions.slice(),hotel:{name:days.map(d=>d.hotel).find(Boolean)||'',photo:blankPhoto(),caption:''},
+      itinerary:days.map((d,i)=>({title:d.title,description:d.description,hotel:d.hotel||'',noOvernight:!d.hotel&&i===days.length-1})),
+      places:(p.places||[]).map(item),delicacies:(p.delicacies||[]).map(item)};
   }
   const empty={nation:'',title:'',subtitle:'',description:'',cover:blankPhoto(),included:[],
     hotel:{name:'',photo:blankPhoto(),caption:''},itinerary:[],places:[],delicacies:[],
     days:'',nights:'',price:'',seats:'',departures:[],catalogStatus:'draft',archived:false};
-  const data=existing?Object.assign(clone(empty),sample(existing),clone(existing)):clone(empty);
+  const data=existing?Object.assign(clone(empty),clone(existing),fromDb(existing)):clone(empty);
   if(existing){
     if(!data.subtitle)data.subtitle=existing.title||'';
     if(existing.imageData&&!existing.cover)data.cover={src:existing.imageData,alt:existing.nation+' cover image',name:existing.imageName||'Cover image'};
     if(existing.imageRemoved&&!existing.cover)data.cover=blankPhoto();
     data.catalogStatus=existing.catalogStatus||'active';
-    const linked=WP.bookings().filter(b=>b.pkg===id);
-    data.departures=(existing.departures||[{start:existing.date}]).map(d=>{
-      const bookings=linked.filter(b=>b.departure===d.start);
-      return {...d,seats:d.seats??existing.seats,booked:d.booked??bookings.filter(b=>['pending','confirmed'].includes(b.status)).reduce((n,b)=>n+b.pax,0),
-        locked:bookings.length>0||!!d.booked,bookingCount:bookings.length||d.booked||0,original:d.start,originalSeats:d.seats??existing.seats};
-    });
+    // A departure with any booking (even a cancelled one) keeps its date: the bookings point at it.
+    data.departures=(existing.departures||[]).map(d=>({id:d.id,start:d.start,end:d.end,seats:d.seats,booked:d.booked,
+      locked:(d.bookings||0)>0,bookingCount:d.bookings||0,original:d.start,originalSeats:d.seats}));
+    const last=existing.departures?.[existing.departures.length-1];
+    data.seats=last?last.seats:10;
   }
-  const linkedCount=existing?WP.bookings().filter(b=>b.pkg===id).length:0;
-  const hasBookings=!!(linkedCount||existing?.booked);
+  const hasBookings=!!existing?.bookingCount;
   let step=0, attempted=new Set(), leaving=false, nightsManual=false, pendingImages=0;
   const initial=JSON.stringify(data);
   const get=path=>path.split('.').reduce((o,k)=>o?.[k],data);
@@ -68,18 +60,16 @@
     if(s===0){
       if(!textOk(data.nation)||!textOk(data.subtitle))e.push('Add a nation and subtitle.');
       if(!textOk(data.description))e.push('Add a short description.');
-      if(!photoOk(data.cover))e.push('Add a cover image and its description.');
-      if(data.hotel.photo.src&&!textOk(data.hotel.photo.alt))e.push('Add a description for the hotel photo.');
-      if(data.included.includes('Stays')&&(!textOk(data.hotel.name)||!photoOk(data.hotel.photo)||!textOk(data.hotel.caption)))e.push('Complete the hotel name, photo, image description and caption.');
     }
     if(s===1){
       if(data.itinerary.length!==+data.days||!+data.days)e.push('Itinerary: '+data.itinerary.length+' of '+(data.days||'the required')+' days.');
-      if(data.itinerary.some((d,i)=>!textOk(d.title)||!textOk(d.description)||d.description.length>300||(!d.noOvernight&&!textOk(d.hotel))||(d.noOvernight&&i!==data.itinerary.length-1)))e.push('Complete each day’s title, description and overnight stay.');
+      if(data.itinerary.some((d,i)=>!textOk(d.title)||!textOk(d.description)||d.description.length>1000||(!d.noOvernight&&!textOk(d.hotel))||(d.noOvernight&&i!==data.itinerary.length-1)))e.push('Complete each day’s title, description and overnight stay.');
     }
     if(s===2||s===3){
       const a=s===2?data.places:data.delicacies, label=s===2?'places':'delicacies';
       if(a.length<3||a.length>4)e.push('Add 3 to 4 '+label+'.');
-      if(a.some(x=>!textOk(x.name)||!textOk(x.description)||x.description.length>300||!photoOk(x.photo)))e.push('Complete each item’s name, description, photo and image description.');
+      if(a.some(x=>!textOk(x.name)||(s===2&&!textOk(x.description))||(x.description||'').length>300||!photoOk(x.photo)))
+        e.push(s===2?'Complete each item’s name, description, photo and image description.':'Complete each item’s name, photo and image description.');
     }
     if(s===4){
       if(!Number.isInteger(+data.days)||+data.days<1||!Number.isInteger(+data.nights)||+data.nights<0)e.push('Enter valid days and nights.');
@@ -131,7 +121,7 @@
   }
   function basics(){
     const nations=[...new Set([...Object.keys(places),...WP.packages().map(p=>p.nation),data.nation].filter(Boolean))].sort();
-    return '<h2>Basics</h2><div class="wizard-basics-columns"><div class="wizard-basics-fields"><div class="wizard-field"><label>Nation<select class="select" data-path="nation"><option value="">Select a nation</option>'+
+    return '<h2>Basics</h2><p class="wizard-hint">The cover image, what is included and the hotel section are not saved to the database yet (the ERD has no columns for them). Overnight hotels are saved per day in the itinerary.</p><div class="wizard-basics-columns"><div class="wizard-basics-fields"><div class="wizard-field"><label>Nation<select class="select" data-path="nation"><option value="">Select a nation</option>'+
       nations.map(n=>'<option'+(n===data.nation?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label></div>'+
       field('Subtitle','subtitle')+field('Description','description',{area:true,max:500})+'</div>'+
       '<div class="wizard-basics-cover">'+photoField('Cover image','cover')+'</div></div><div class="wizard-section"><h3>What is included</h3><div class="wizard-checks">'+
@@ -152,7 +142,7 @@
       data.itinerary.length+' of '+(data.days||'—')+' days</p>'+
       data.itinerary.map((d,i)=>'<article class="wizard-card" data-drag-kind="itinerary" data-index="'+i+'"><div class="wizard-card-head"><h3 draggable="true" data-drag-handle="itinerary" data-index="'+i+'">Day '+(i+1)+'</h3>'+
         reorderButtons('itinerary',i,data.itinerary.length)+'</div>'+field('Title','itinerary.'+i+'.title')+
-        field('Description','itinerary.'+i+'.description',{area:true,max:300})+
+        field('Description','itinerary.'+i+'.description',{area:true,max:1000})+
         (i===data.itinerary.length-1?check('No overnight stay','itinerary.'+i+'.noOvernight'):'')+
         (!d.noOvernight?field('Overnight stay (hotel name)','itinerary.'+i+'.hotel'):'')+'</article>').join('')+
       button(icon('plus')+' Add day','add','data-kind="itinerary"');
@@ -219,11 +209,11 @@
       '<div class="wizard-section"><h3>Status</h3>'+
       (data.archived?'<p>Archived</p>':'<div class="wizard-field"><label>Package status<select class="select" data-path="catalogStatus">'+
         [['draft','Draft'],['active','Active'],['inactive','Inactive']].map(x=>'<option value="'+x[0]+'"'+(data.catalogStatus===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+
-      '</select></label></div>')+'<p class="wizard-hint">Sold out is calculated automatically from departure seats.</p></div>'+
+      '</select></label></div>')+'<p class="wizard-hint">Sold out is calculated automatically from departure seats. The database stores only shown or hidden, so Draft and Inactive are both saved as hidden.</p></div>'+
       (existing?'<div class="wizard-section"><h3>Archive or Delete</h3><div class="wizard-actions">'+
-        button(data.archived?'Restore':'Archive package','archive')+
+        button(existing.catalogStatus==='active'?'Make inactive':'Make active','archive')+
         button('Delete package','delete',hasBookings?'disabled':'','danger')+'</div>'+
-        '<p class="wizard-hint">'+(hasBookings?'Delete is not available because this package has bookings. Archive it to hide it and keep every record.':'Deleting permanently removes this package.')+'</p></div>':'');
+        '<p class="wizard-hint">'+(hasBookings?'Delete is not available because this package has bookings. Make it inactive to hide it and keep every record.':'Deleting permanently removes this package.')+'</p></div>':'');
   }
   function drawNav(){
     const title=$('#wizardTitle'), st=$('#wizardStatus');
@@ -275,7 +265,11 @@
       {label:'Keep editing'},{label:'Discard changes',cls:'danger-solid',onClick:()=>{leaving=true;location.href=url;}}
     ]});
   }
+  let saving=false;
+  const imagePath=x=>{const s=x?.photo?.src||'';return s.startsWith('../')?s.slice(3):s;};
+  const packItem=x=>({id:x.id||0,name:(x.name||'').trim(),description:(x.description||'').trim(),image:imagePath(x)});
   function persist(mode){
+    if(saving)return;
     if(pendingImages){notice('Please wait for the images to finish loading.');return;}
     if(!textOk(data.nation)||!textOk(data.subtitle)){attempted.add(0);go(0);notice('Enter a nation and subtitle first.');return;}
     const full=mode==='publish'||(mode==='edit'&&status()!=='draft'&&status()!=='archived');
@@ -285,95 +279,50 @@
     }
     if(mode==='publish'&&data.catalogStatus==='draft')data.catalogStatus='active';
     if(mode==='draft')data.catalogStatus='draft';
-    const output=clone(data);
-    output.nation=output.nation.trim();output.subtitle=output.subtitle.trim();
-    output.title=output.nation+' - '+output.subtitle;
-    output.days=+output.days||0;output.nights=+output.nights||0;output.price=+output.price||0;output.seats=+output.seats||0;
-    output.departures=output.departures.slice().sort((a,b)=>a.start.localeCompare(b.start)).map(d=>({
-      start:d.start,end:validDate(d.start)?addDays(d.start,Math.max(0,output.days-1)):d.start,
-      seats:+d.seats||0,booked:+d.booked||0
-    }));
-    output.date=output.departures[0]?.start||'';
-    output.archived=!!output.archived;
-    output.booked=existing?.booked||0;
-    output.cover=output.cover||blankPhoto();
-    output.imageData=output.cover.src.startsWith('data:')?output.cover.src:'';
-    output.imageRemoved=!output.cover.src;
-    const backup=clone(WP.state());
-    const savedId=id||'p'+Date.now().toString(36);
-    if(existing)Object.assign(existing,output);
-    else WP.packages().push(Object.assign({id:savedId},output));
-    const changes=existing?['nation','title','subtitle','description','included','hotel','itinerary','places','delicacies','days','nights','price','seats','departures','catalogStatus','archived','cover'].filter(k=>{
-      return JSON.stringify(JSON.parse(initial)[k])!==JSON.stringify(output[k]);
-    }):[];
-    const brief=v=>typeof v==='object'?'[updated content]':String(v??'—').slice(0,300);
     const before=JSON.parse(initial);
-    function describeChanges(a,b,path){
-      if(JSON.stringify(a)===JSON.stringify(b))return [];
-      if(path.endsWith('.src'))return [{field:path.replace(/\.src$/,'')+' image',before:a?'Previous image':'None',after:b?'Updated image':'Removed'}];
-      if(a&&b&&typeof a==='object'&&typeof b==='object'){
-        return [...new Set([...Object.keys(a),...Object.keys(b)])]
-          .filter(k=>!['locked','original','originalSeats','bookingCount'].includes(k))
-          .flatMap(k=>describeChanges(a[k],b[k],path+'.'+k));
-      }
-      return [{field:path,before:brief(a),after:brief(b)}];
-    }
-    const fields=changes.flatMap(k=>describeChanges(before[k],output[k],k));
-    const priceChanged=existing&&+before.price!==+output.price;
-    const summary=priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(output.price):
-      existing?'Package details updated':mode==='draft'?'Draft saved':'Package published';
-    if(!existing||fields.length)WP.logAdd('package',output.title,summary,{
-      action:existing?'Edited package':mode==='draft'?'Created package as draft':'Published package',
-      targetType:'package',targetId:savedId,changes:fields,
-      step:priceChanged?'Price and departures. Applies to new bookings only.':''
-    });
-    if(existing){
-      data.departures.forEach(d=>{
-        if(!d.original)WP.logAdd('package',output.title,d.start,{action:'Added departure',targetType:'package',targetId:savedId,
-          changes:[{field:'Departure',before:'—',after:d.start}]});
-        else if(d.start!==d.original||+d.seats!==+d.originalSeats)WP.logAdd('package',output.title,'Departure edited',{action:'Edited departure',
-          targetType:'package',targetId:savedId,changes:[{field:'Departure',before:d.original,after:d.start},{field:'Seats',before:String(d.originalSeats),after:String(d.seats)}]});
-      });
-      before.departures.filter(d=>d.original&&!data.departures.some(x=>x.original===d.original)).forEach(d=>
-        WP.logAdd('package',output.title,d.original,{action:'Removed departure',targetType:'package',targetId:savedId,
-          changes:[{field:'Departure',before:d.original,after:'Removed'}]}));
-      if(before.catalogStatus!==output.catalogStatus)WP.logAdd('package',output.title,'Status changed',{action:'Changed package status',
-        targetType:'package',targetId:savedId,changes:[{field:'Status',before:before.catalogStatus,after:output.catalogStatus}]});
-    }
-    if(!WP.save()){
-      if(existing){
-        const previous=backup.pkgs.find(p=>p.id===id);
-        Object.keys(existing).forEach(k=>delete existing[k]);Object.assign(existing,previous);
-      }else WP.state().pkgs=backup.pkgs;
-      WP.state().log=backup.log;
-      notice('Storage is full. Remove or replace some photos with smaller images and try again.');return;
-    }
-    returnToList(mode==='publish'?output.title+' is now live':mode==='draft'?'Draft saved':'Changes saved');
+    const title=data.nation.trim()+' - '+data.subtitle.trim();
+    const payload={package_id:existing?existing.pid:0,nation:data.nation.trim(),subtitle:data.subtitle.trim(),description:(data.description||'').trim(),
+      days:+data.days||0,nights:+data.nights||0,price:+data.price||0,
+      // The database stores only shown/hidden: Draft and Inactive are both saved as hidden.
+      active:data.catalogStatus==='active'&&!data.archived,
+      departures:data.departures.filter(d=>validDate(d.start)).map(d=>({id:d.id||0,start:d.start,seats:+d.seats||0})),
+      itinerary:data.itinerary.map(d=>({title:(d.title||'').trim(),description:(d.description||'').trim(),hotel:d.noOvernight?'':(d.hotel||'').trim()})),
+      places:data.places.map(packItem),delicacies:data.delicacies.map(packItem)};
+    saving=true;$('#next').disabled=$('#save').disabled=true;
+    WP.post('package_save',payload).then(r=>{
+      const savedId=String(r.package_id);
+      const changes=existing?['nation','subtitle','description','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
+        .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
+      const priceChanged=existing&&+before.price!==+payload.price;
+      if(!existing||changes.length)WP.logAdd('package',title,priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):
+        existing?'Package details updated':mode==='draft'?'Draft saved':'Package published',{
+        action:existing?'Edited package':mode==='draft'?'Created package as draft':'Published package',
+        targetType:'package',targetId:savedId,changes,step:priceChanged?'Price and departures. Applies to new bookings only.':''});
+      returnToList(mode==='publish'?title+' is now live':mode==='draft'?'Draft saved':'Changes saved');
+    },e=>{saving=false;$('#next').disabled=$('#save').disabled=false;notice(e.message);});
   }
   function archive(){
     if(!existing)return;
-    const restoring=!!existing.archived;
-    confirmModal({title:restoring?'Restore package?':'Archive package?',
-      body:'<p>'+(restoring?'Restore this package to the catalog editor.':'This hides the package from customers and keeps every booking record.')+'</p>',
-      actions:[{label:'Keep package'},{label:restoring?'Restore':'Archive',cls:'primary',onClick:()=>{
-        const before=existing.archived?'Archived':existing.catalogStatus||'Active';
-        existing.archived=!restoring;
-        if(restoring)existing.catalogStatus=existing.catalogStatus==='active'?'active':'draft';
-        WP.logAdd('package',existing.title,restoring?'Package restored':'Package archived',{
-          action:restoring?'Restored package':'Archived package',targetType:'package',targetId:id,
-          changes:[{field:'Status',before,after:restoring?existing.catalogStatus:'Archived'}]
-        });
-        WP.save();returnToList(restoring?'Package restored':'Package archived');
+    const hidden=existing.catalogStatus!=='active';
+    confirmModal({title:hidden?'Show package again?':'Make package inactive?',
+      body:'<p>'+(hidden?'Customers will see this package in the catalog again.':'This hides the package from customers and keeps every booking record.')+'</p>',
+      actions:[{label:'Keep package'},{label:hidden?'Make active':'Make inactive',cls:'primary',onClick:()=>{
+        WP.post('package_status',{package_id:existing.pid,active:hidden}).then(()=>{
+          WP.logAdd('package',existing.title,hidden?'Package made active':'Package made inactive',{action:'Changed package status',targetType:'package',targetId:id,
+            changes:[{field:'Status',before:hidden?'Inactive':'Active',after:hidden?'Active':'Inactive'}]});
+          returnToList(hidden?'Package is active':'Package made inactive');
+        },e=>notice(e.message));
       }}]});
   }
   function removePackage(){
     if(!existing||hasBookings)return;
     confirmModal({title:'Delete this package permanently?',body:'<p>This cannot be undone.</p>',actions:[
       {label:'Keep package'},{label:'Delete package',cls:'danger-solid',onClick:()=>{
-        WP.state().pkgs=WP.packages().filter(p=>p.id!==id);
-        WP.logAdd('package',existing.title,'Package deleted',{action:'Deleted package',targetType:'package',targetId:id,missing:true,
-          changes:[{field:'Package',before:existing.title,after:'Deleted'}]});
-        WP.save();returnToList('Package deleted');
+        WP.post('package_delete',{package_id:existing.pid}).then(()=>{
+          WP.logAdd('package',existing.title,'Package deleted',{action:'Deleted package',targetType:'package',targetId:id,missing:true,
+            changes:[{field:'Package',before:existing.title,after:'Deleted'}]});
+          returnToList('Package deleted');
+        },e=>notice(e.message));
       }}
     ]});
   }
@@ -504,4 +453,5 @@
   });
   window.addEventListener('beforeunload',e=>{if(!leaving&&dirty()){e.preventDefault();e.returnValue='';}});
   draw();
+}
 })();

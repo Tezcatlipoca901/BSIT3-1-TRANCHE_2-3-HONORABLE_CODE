@@ -1,19 +1,32 @@
 (function(){
-  if(!WP.mount('dashboard')) return;
-  const {$,icon,esc}=WP;
-  const state=new URLSearchParams(location.search).get('state')||'default';
-  const admin=state==='admin'||(state==='default'&&WP.session()?.user==='admin');
-  const empty=state==='new', quiet=state==='quiet', busy=state==='busy';
-  const pending=empty||quiet?0:WP.pendingCount();
+WP.boot('dashboard').then(ok=>{if(ok)start();});
+function start(){
+  const {$,icon,esc,peso}=WP;
+  const admin=false, empty=false, busy=false;
+  const pending=WP.pendingCount();
   let periodValue='month';
-  const periods={
-    month:{confirmed:96,packages:9,revenue:'₱2.48M',chart:[31,23,24,25,15,15,12]},
-    today:{confirmed:8,packages:9,revenue:'₱186,000',chart:[2,1,2,1,1,1,1]},
-    week:{confirmed:28,packages:9,revenue:'₱724,000',chart:[8,4,6,5,3,2,2]},
-    last:{confirmed:82,packages:8,revenue:'₱2.12M',chart:[20,16,18,12,9,7,6]}
-  };
-  const nations=['Mondstadt','Liyue','Inazuma','Sumeru','Natlan','Fontaine','Snezhnaya'];
-  const capacity=()=>WP.packages().filter(p=>!p.archived).sort((a,b)=>(a.seats-a.booked)-(b.seats-b.booked)).slice(0,4).map(p=>[p.nation,p.booked,p.seats]);
+  const nations=WP.packages().map(p=>p.nation);
+  // Period start/end (by booking date) for the Today / This Week / This Month / Last Month picker.
+  function range(period){
+    const now=new Date(), start=new Date(now);start.setHours(0,0,0,0);
+    if(period==='week')start.setDate(start.getDate()-6);
+    if(period==='month')start.setDate(1);
+    if(period==='last')start.setMonth(start.getMonth()-1,1);
+    const end=period==='last'?new Date(now.getFullYear(),now.getMonth(),1):new Date(8640000000000000);
+    return [+start,+end];
+  }
+  function figures(period){
+    const [from,to]=range(period), all=WP.bookings();
+    const confirmed=all.filter(b=>b.status==='confirmed'&&b.createdAt>=from&&b.createdAt<to);
+    return {confirmed:confirmed.length,revenue:peso(confirmed.reduce((n,b)=>n+b.total,0)),
+      chart:nations.map(n=>confirmed.filter(b=>b.nation===n).length)};
+  }
+  const awaiting=peso(WP.bookings().filter(b=>b.status==='pending').reduce((n,b)=>n+b.total,0));
+  // Each package's next departure, fewest seats left first.
+  const capacity=()=>WP.packages().filter(p=>['active','sold-out'].includes(WP.pkgStatus(p)))
+    .map(p=>[p,(p.departures||[]).find(d=>d.start>=WP.today())]).filter(([,d])=>d)
+    .sort((a,b)=>(a[1].seats-a[1].booked)-(b[1].seats-b[1].booked)).slice(0,4)
+    .map(([p,d])=>[esc(p.nation)+' · '+WP.fmtDate(d.start),d.booked,d.seats]);
   const stat=(ic,label,value,note,extra='',revenue=false,url='')=>`<article class="dashboard-stat overview-stat${revenue?' revenue':''}"><span class="dashboard-stat-icon">${icon(ic)}</span><div class="stat-text"><div class="dashboard-stat-label">${label}</div>${url?`<a class="stat-open" href="${url}" aria-label="Open ${label}">${icon('upright')}</a>`:''}<div class="dashboard-stat-number">${value}</div><p class="dashboard-note">${note}${extra?' · '+extra:''}</p></div></article>`;
   const head=(title,link='',url='')=>`<div class="dashboard-card-head"><h2>${title}</h2>${link?`<a class="dashboard-link" href="${url}" title="${link}" aria-label="${link}">${icon('upright')}</a>`:''}</div>`;
   const nothing=text=>`<div class="dashboard-empty">${icon('check')}<span>${text}</span></div>`;
@@ -26,7 +39,7 @@
       stat('clock','Pending Now',pending,pending?urgent+' expire within '+WP.bookingRules().redHours+' hours':'No bookings waiting','',false,'admin-bookings.html'),
       stat('ticket','Confirmed',empty?0:p.confirmed,({today:'today',week:'this week',month:'this month',last:'last month'})[periodValue],'',false,'admin-bookings.html'),
       stat('box','Active Packages',empty?0:activePackages.length,empty?'No active packages':almost+' almost full','',false,'admin-packages.html'),
-      ...(!admin?[stat('wallet','Total Revenue',empty?'₱0':p.revenue,'Confirmed bookings only',empty?'₱0 awaiting confirmation':'₱312,000 awaiting confirmation',true)]:[])
+      ...(!admin?[stat('wallet','Total Revenue',empty?'₱0':p.revenue,'Confirmed bookings only',awaiting+' awaiting confirmation',true)]:[])
     ].join('');
   }
   function attention(){
@@ -35,9 +48,9 @@
     if(!pending){$('#attention').innerHTML=title+nothing('Nothing waiting');return;}
     const rows=WP.bookings().filter(b=>b.status==='pending').sort((a,b)=>a.minutes-b.minutes).slice(0,5);
     $('#attention').innerHTML=title+'<div class="dashboard-list">'+rows.map(b=>{
-      const m=b.minutes, text=!b.proof?'No Proof':`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')} min`;
-      const tone=WP.timeTone(m*60000), cls=!b.proof?'neutral':tone==='pending'?'neutral':tone;
-      return `<div class="dashboard-booking"><div><b>${b.id}</b><div class="dashboard-sub">${esc(b.client)}</div></div><span class="dashboard-package dashboard-sub">${esc(WP.pkgById(b.pkg)?.title||'')}</span><span class="dashboard-chip ${cls}">${text}</span><a class="dashboard-review" href="admin-bookings.html?review=${b.id}${busy?'&amp;state=busy':''}" title="Review booking" aria-label="Review ${b.id}">${icon('externalLink')}</a></div>`;
+      const m=b.minutes, text=WP.fmtLeft(m*60000);
+      const tone=WP.timeTone(m*60000), cls=tone==='pending'?'neutral':tone;
+      return `<div class="dashboard-booking"><div><b>${esc(b.id)}</b><div class="dashboard-sub">${esc(b.client)}</div></div><span class="dashboard-package dashboard-sub">${esc(WP.pkgById(b.pkg)?.title||'')}</span><span class="dashboard-chip ${cls}">${text}</span><a class="dashboard-review" href="admin-bookings.html?review=${encodeURIComponent(b.id)}" title="Review booking" aria-label="Review ${esc(b.id)}">${icon('externalLink')}</a></div>`;
     }).join('')+'</div>';
   }
   function activity(){
@@ -53,13 +66,13 @@
     $('#activity').innerHTML=head('Recent Activity','View Log','admin-activity-log.html')+
       (rows.length?'<div class="dashboard-list">'+rows.map(l=>{
         const cls=l.action==='Confirmed'?'confirmed':l.action==='Cancelled'?'cancelled':'neutral';
-        return `<div class="dashboard-activity"><span class="dashboard-chip ${cls}">${esc(l.action||'Updated')}</span><b>${esc(l.title)}</b><span class="dashboard-sub">${esc(l.action?l.detail:'Maria D. Â· '+WP.ago(l.t))}</span></div>`;
+        return `<div class="dashboard-activity"><span class="dashboard-chip ${cls}">${esc(l.action||'Updated')}</span><b>${esc(l.title)}</b><span class="dashboard-sub">${esc(l.action?l.detail:(l.actor||'Admin')+' · '+WP.ago(l.t))}</span></div>`;
       }).join('')+'</div>':nothing('No activity yet'));
   }
   function chart(p){
-    const vals=empty?[0,0,0,0,0,0]:p.chart, max=Math.max(40,...vals);
+    const vals=p.chart, max=Math.max(4,...vals);
     const title=`<div class="dashboard-card-head"><h2>Bookings by Nation</h2><label><span class="sr-only">Date Range</span><select id="period" class="select">${[['today','Today'],['week','This Week'],['month','This Month'],['last','Last Month']].map(([v,label])=>`<option value="${v}"${v===periodValue?' selected':''}>${label}</option>`).join('')}</select></label></div><p class="dashboard-chart-caption">Confirmed bookings only</p>`;
-    if(empty){$('#nation').innerHTML=title+nothing('No confirmed bookings yet');return;}
+    if(!vals.some(Boolean)){$('#nation').innerHTML=title+nothing('No confirmed bookings in this period');return;}
     $('#nation').innerHTML=title+`<div class="dashboard-chart"><div class="dashboard-y">${[4,3,2,1,0].map(i=>`<span>${Math.round(max*i/4)}</span>`).join('')}</div><div class="dashboard-plot" role="img" aria-label="Confirmed bookings by nation: ${nations.map((n,i)=>n+' '+vals[i]).join(', ')}">`+
       [0,25,50,75,100].map(y=>`<span class="dashboard-gridline" style="bottom:${y}%"></span>`).join('')+
       vals.map(v=>`<div class="dashboard-column"><div class="dashboard-bar" style="height:${v/max*100}%"><b>${v}</b></div></div>`).join('')+
@@ -73,9 +86,10 @@
         return `<div class="dashboard-capacity"><div class="dashboard-capacity-name">${name}${n===total?'<span class="dashboard-chip neutral">Sold Out</span>':''}</div><div class="dashboard-capacity-line"><div class="dashboard-track" role="progressbar" aria-label="${name}" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><div class="dashboard-fill ${cls}" style="width:${n/total*100}%"></div></div><span>${n} / ${total} booked</span></div></div>`;
       }).join('')+'</div>');
   }
-  function render(){const p=periods[periodValue];stats(p);attention();activity();chart(p);packages();}
+  function render(){const p=figures(periodValue);stats(p);attention();activity();chart(p);packages();}
   $('#nation').addEventListener('change',e=>{if(e.target.id==='period'){periodValue=e.target.value;render();}});
   render();
+}
 })();
 
 

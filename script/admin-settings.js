@@ -1,11 +1,15 @@
 (function(){
   'use strict';
-  if(!WP.mount('settings'))return;
+WP.boot('settings').then(ok=>{if(ok)start();});
+function start(){
   const {$,icon,esc}=WP, state=WP.state(), session=WP.session(), director=session.user==='director';
+  // "My account" is saved to the users table. Booking rules and payment instructions have no table in the
+  // ERD yet, so they are kept in this browser tab only. Defaults match the database: 72 h hold, 1-day cutoff.
+  const nameParts=(session.name||'').trim().split(/\s+/).filter(Boolean);
   const defaults={
-    account:{first:director?'Maria':'Alexander',middle:'',surname:director?'D.':'Arnold',
-      email:director?'maria@example.com':'alexander@example.com',contact:''},
-    booking:{window:24,cutoff:3,maxPax:10,almostFull:2,received:true,reminder:true,reminderHours:6,
+    account:{first:nameParts[0]||'',middle:nameParts.slice(1,-1).join(' '),surname:nameParts.length>1?nameParts[nameParts.length-1]:'',
+      email:session.email||'',contact:session.phone||''},
+    booking:{window:72,cutoff:1,maxPax:10,almostFull:2,received:true,reminder:true,reminderHours:6,
       confirmed:true,cancelled:true,expired:true,amberHours:8,redHours:2},
     payment:{instructions:'Send the total to one of the accounts below, then upload your receipt or enter the reference number.',receipt:true,reference:true,invoiceNote:true,
       methods:[
@@ -16,7 +20,8 @@
   };
   const stored=()=>state.settings||{};
   const read=key=>{
-    const value=JSON.parse(JSON.stringify(stored()[key==='account'?'account_'+session.user:key]||defaults[key]));
+    if(key==='account')return JSON.parse(JSON.stringify(defaults.account));
+    const value=JSON.parse(JSON.stringify(stored()[key]||defaults[key]));
     if(key==='booking'){
       const merged={...defaults.booking,...value};
       if(value.unit==='days')merged.window=Number(value.window)*24;
@@ -178,7 +183,6 @@
     if(section==='account'){
       error('first','');error('surname','');error('email','');
       if(!draft.first.trim())fail('first','Enter your first name.');
-      if(!draft.surname.trim())fail('surname','Enter your surname.');
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim()))fail('email','Enter a valid email address.');
     }
     if(section==='booking'){
@@ -210,8 +214,8 @@
     $('#settingsContent').innerHTML=allowed(section)?({account,booking,payment}[section])():
       '<p>You do not have access to Settings.</p><a class="btn" href="admin-dashboard.html">Back to dashboard</a>';
     $('#paymentMeta').hidden=section!=='payment'||!allowed(section);
-    $('.settings-footer > span').textContent=section==='payment'&&allowed(section)?
-      (WP.pendingCount()+' Pending bookings will see the new instructions.'):'Every change is recorded in the Activity log.';
+    $('.settings-footer > span').textContent=section==='account'?'Saved to your admin account in the database.':
+      'Saved in this browser tab only. The database does not store '+(section==='payment'?'payment instructions':'booking rules')+' yet.';
     if(section==='payment'&&allowed(section))renderMethods();
     preview();buttons();
   }
@@ -261,8 +265,22 @@
     input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   $('#discardSettings').onclick=()=>{draft=read(section);baseline=read(section);render();};
+  function saveAccount(){
+    const full=[draft.first,draft.middle,draft.surname].map(s=>s.trim()).filter(Boolean).join(' '), before=read('account');
+    $('#saveSettings').disabled=true;
+    WP.post('account_save',{full_name:full,email:draft.email.trim(),phone:(draft.contact||'').trim()}).then(r=>{
+      WP.setMe(r.user);
+      const s=WP.session();
+      defaults.account={first:draft.first.trim(),middle:draft.middle.trim(),surname:draft.surname.trim(),email:s.email,contact:s.phone||''};
+      const changes=Object.keys(draft).filter(k=>draft[k]!==before[k]).map(k=>({field:k,before:String(before[k]||'—'),after:String(draft[k]||'—')}));
+      WP.logAdd('team','Account details updated','Account details updated',{action:'Account details updated',targetType:'none',changes});
+      const b=$('#topbar .profile-copy b');if(b)b.textContent=s.name;
+      baseline=read(section);draft=read(section);render();WP.toast('Account details saved');
+    },e=>{WP.toastError(e.message);buttons();});
+  }
   function save(){
     if(!allowed(section)||!dirty()||!validate())return;
+    if(section==='account'){saveAccount();return;}
     const key=section==='account'?'account_'+session.user:section, before=read(section);
     state.settings=state.settings||{};state.settings[key]=JSON.parse(JSON.stringify(draft));
     if(section==='account')state.settings[key].name=[draft.first,draft.middle,draft.surname].map(s=>s.trim()).filter(Boolean).join(' ');
@@ -274,16 +292,10 @@
       after:k==='methods'?'Updated payment methods':k==='instructions'?'Updated instructions':String(draft[k]??'—')
     }));
     const label={account:'Account details',booking:'Booking rules',payment:'Payment instructions'}[section];
-    WP.logAdd('team',label+' updated',label+' updated',{action:label+' updated',targetType:'none',changes,
-      actor:stored().account_director?.name||(director?[draft.first,draft.middle,draft.surname].filter(Boolean).join(' '):'Alexander Arnold')||'Admin',role:director?'Director':'Admin'});
+    WP.logAdd('team',label+' updated',label+' updated',{action:label+' updated',targetType:'none',changes});
     WP.save();baseline=read(section);draft=read(section);render();WP.toast(label+' saved');
   }
-  $('#saveSettings').onclick=()=>{
-    if(section!=='payment'){save();return;}
-    if(!dirty()||!validate())return;
-    WP.modal({title:'Confirm with your password',body:'<label class="settings-field">Password<input class="input" type="password" autocomplete="off"></label>',
-      actions:[{label:'Cancel'},{label:'Confirm',cls:'primary',onClick:save}]});
-  };
+  $('#saveSettings').onclick=save;
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');if(!a||!dirty()||a.target==='_blank'||a.getAttribute('href')==='#'||e.ctrlKey||e.metaKey)return;
     e.preventDefault();confirmDiscard(()=>{leaving=true;location.href=a.href;});
@@ -291,4 +303,5 @@
   let leaving=false;
   window.addEventListener('beforeunload',e=>{if(dirty()&&!leaving){e.preventDefault();e.returnValue='';}});
   render();
+}
 })();
