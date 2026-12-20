@@ -13,11 +13,13 @@
 --
 --  Helpers (not tables, so they are not on the ERD):
 --    v_departure_availability  available seats = total_seats - travelers booked (ERD legend)
+--                              Seats are held by confirmed bookings and by pending bookings that are still
+--                              before their payment deadline. Once the deadline passes the seats go back on sale.
 --    v_booking_summary         one row per booking for the My Bookings page
 --    v_admin_kpis              the four KPI cards on the admin dashboard (ERD legend)
 --    sp_create_booking         booking + invoice + invoice item in one transaction
---    sp_pay_invoice            marks an invoice paid and confirms the booking
---    sp_cancel_booking         cancels a booking (its seats go back automatically)
+--    sp_pay_invoice            marks an invoice paid and confirms the booking (customer or staff)
+--    sp_cancel_booking         cancels a customer's booking before its departure date
 --    trg_passengers_limit      passengers on a booking cannot exceed num_travelers
 --
 --  ERD rules and where they are enforced:
@@ -282,10 +284,12 @@ SELECT
 FROM departures d
 JOIN tour_packages p ON p.package_id = d.package_id
 LEFT JOIN (
-  SELECT departure_id, SUM(num_travelers) AS booked
-  FROM bookings
-  WHERE status <> 'cancelled'
-  GROUP BY departure_id
+  SELECT bk.departure_id, SUM(bk.num_travelers) AS booked
+  FROM bookings bk
+  JOIN invoices i ON i.booking_id = bk.booking_id
+  WHERE bk.status = 'confirmed'
+     OR (bk.status = 'pending' AND i.payment_due_at >= NOW())   -- an expired booking no longer holds seats
+  GROUP BY bk.departure_id
 ) b ON b.departure_id = d.departure_id;
 
 -- My Bookings page: one row per booking with its invoice and countdown.
@@ -359,7 +363,8 @@ END$$
 
 -- Creates the booking, its invoice and the itemized package line in one transaction.
 -- Locks the departure row so two people cannot take the last seat.
--- Payment due: 3 days after booking, or the day before departure if that is sooner.
+-- Payment due: 3 days after booking, or by the end of the day before departure if that is sooner.
+-- Seats held by bookings whose payment deadline passed are free again.
 --
 --   CALL sp_create_booking(1, 20, 2, 'Vegetarian meals', 'PayPal', @booking_id, @invoice_ref);
 --   SELECT @booking_id, @invoice_ref;
@@ -415,9 +420,11 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This departure date has already passed.';
   END IF;
 
-  SELECT COALESCE(SUM(num_travelers), 0) INTO v_booked
-    FROM bookings
-   WHERE departure_id = p_departure_id AND status <> 'cancelled';
+  SELECT COALESCE(SUM(bk.num_travelers), 0) INTO v_booked
+    FROM bookings bk
+    JOIN invoices i ON i.booking_id = bk.booking_id
+   WHERE bk.departure_id = p_departure_id
+     AND (bk.status = 'confirmed' OR (bk.status = 'pending' AND i.payment_due_at >= NOW()));
 
   IF v_booked + p_num_travelers > v_seats THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Not enough seats left for this departure.';
@@ -430,7 +437,7 @@ BEGIN
   SET p_invoice_ref = CONCAT('INV-', LPAD(p_booking_id, 6, '0'));
   INSERT INTO invoices (booking_id, invoice_ref, total_amount, payment_method, payment_due_at)
   VALUES (p_booking_id, p_invoice_ref, 0, p_payment_method,
-          LEAST(NOW() + INTERVAL 3 DAY, TIMESTAMP(v_depart) - INTERVAL 1 DAY));
+          LEAST(NOW() + INTERVAL 3 DAY, TIMESTAMP(v_depart) - INTERVAL 1 SECOND));   -- 23:59:59 the day before
   SET v_invoice = LAST_INSERT_ID();
 
   INSERT INTO invoice_items (invoice_id, description, quantity, unit_price)
@@ -447,14 +454,23 @@ BEGIN
   COMMIT;
 END$$
 
--- "Pay Balance": marks the invoice paid and confirms the booking.
--- Refused once the payment deadline (invoices.payment_due_at) has passed: the booking has expired.
---   CALL sp_pay_invoice(1);
-CREATE PROCEDURE sp_pay_invoice(IN p_booking_id INT UNSIGNED)
+-- Marks the invoice paid and confirms the booking.
+--   p_by_staff = 0: the customer's "Pay Balance". Refused for Pay at Agency (paid at the office) and once
+--                   the payment deadline (invoices.payment_due_at) has passed: the booking has expired.
+--   p_by_staff = 1: an admin's "Confirm Booking". A late payment can still be confirmed before the trip
+--                   departs, but only if its seats (released at the deadline) are still free.
+--   CALL sp_pay_invoice(1, 0);
+CREATE PROCEDURE sp_pay_invoice(IN p_booking_id INT UNSIGNED, IN p_by_staff TINYINT)
 BEGIN
-  DECLARE v_status VARCHAR(10);
-  DECLARE v_paid   VARCHAR(10);
-  DECLARE v_due    DATETIME;
+  DECLARE v_status    VARCHAR(10);
+  DECLARE v_paid      VARCHAR(10);
+  DECLARE v_due       DATETIME;
+  DECLARE v_method    VARCHAR(20);
+  DECLARE v_dep       INT UNSIGNED;
+  DECLARE v_travelers INT;
+  DECLARE v_depart    DATE;
+  DECLARE v_seats     INT;
+  DECLARE v_held      INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -464,7 +480,8 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT b.status, i.payment_status, i.payment_due_at INTO v_status, v_paid, v_due
+  SELECT b.status, i.payment_status, i.payment_due_at, i.payment_method, b.departure_id, b.num_travelers
+    INTO v_status, v_paid, v_due, v_method, v_dep, v_travelers
     FROM bookings b JOIN invoices i ON i.booking_id = b.booking_id
    WHERE b.booking_id = p_booking_id
    FOR UPDATE;
@@ -478,8 +495,25 @@ BEGIN
   IF v_paid = 'paid' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This invoice is already paid.';
   END IF;
+  IF v_method = 'Pay at Agency' AND NOT p_by_staff THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This booking is paid at the WaypointGO office. Our staff will confirm it once you have paid there.';
+  END IF;
   IF v_due < NOW() THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The payment deadline for this booking has passed, so it can no longer be paid. Please make a new booking.';
+    IF NOT p_by_staff THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The payment deadline for this booking has passed, so it can no longer be paid. Please make a new booking.';
+    END IF;
+    -- Late payment confirmed by staff: its seats were released at the deadline, so take them back only if still free.
+    SELECT departure_date, total_seats INTO v_depart, v_seats FROM departures WHERE departure_id = v_dep FOR UPDATE;
+    IF v_depart <= CURDATE() THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This trip has already departed, so the booking can no longer be confirmed.';
+    END IF;
+    SELECT COALESCE(SUM(bk.num_travelers), 0) INTO v_held
+      FROM bookings bk JOIN invoices i ON i.booking_id = bk.booking_id
+     WHERE bk.departure_id = v_dep AND bk.booking_id <> p_booking_id
+       AND (bk.status = 'confirmed' OR (bk.status = 'pending' AND i.payment_due_at >= NOW()));
+    IF v_held + v_travelers > v_seats THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The payment deadline passed and its seats went to other travelers. This departure no longer has enough seats.';
+    END IF;
   END IF;
 
   UPDATE invoices SET payment_status = 'paid' WHERE booking_id = p_booking_id;
@@ -488,23 +522,31 @@ BEGIN
   COMMIT;
 END$$
 
--- Cancels a booking; its seats go back to the departure automatically.
+-- A customer cancels their own booking; its seats go back to the departure automatically.
 -- Pass the user_id so a customer can only cancel their own booking.
+-- Refused from the departure date on: a trip that has started or ended cannot be cancelled online.
 --   CALL sp_cancel_booking(1, 1);
 CREATE PROCEDURE sp_cancel_booking(
   IN p_booking_id INT UNSIGNED,
   IN p_user_id    INT UNSIGNED
 )
 BEGIN
-  UPDATE bookings
-     SET status = 'cancelled'
-   WHERE booking_id = p_booking_id
-     AND user_id = p_user_id
-     AND status IN ('pending','confirmed');
+  DECLARE v_status VARCHAR(10);
+  DECLARE v_depart DATE;
 
-  IF ROW_COUNT() = 0 THEN
+  SELECT b.status, d.departure_date INTO v_status, v_depart
+    FROM bookings b JOIN departures d ON d.departure_id = b.departure_id
+   WHERE b.booking_id = p_booking_id AND b.user_id = p_user_id;
+
+  IF v_status IS NULL OR v_status NOT IN ('pending','confirmed') THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Booking not found or it can no longer be cancelled.';
   END IF;
+  IF v_depart <= CURDATE() THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This trip has already started or ended, so it can no longer be cancelled online. Please contact us.';
+  END IF;
+
+  UPDATE bookings SET status = 'cancelled'
+   WHERE booking_id = p_booking_id AND user_id = p_user_id AND status IN ('pending','confirmed');
 END$$
 
 DELIMITER ;
@@ -786,7 +828,7 @@ INSERT INTO passengers (booking_id, full_name, age, note) VALUES
 SET @dep = (SELECT d.departure_id FROM departures d JOIN tour_packages p USING (package_id)
             WHERE p.nation_name = 'Inazuma' AND d.departure_date = '2027-01-14');
 CALL sp_create_booking(@customer, @dep, 1, NULL, 'Credit Card', @b2, @i2);
-CALL sp_pay_invoice(@b2);
+CALL sp_pay_invoice(@b2, 0);
 INSERT INTO passengers (booking_id, full_name, age, note) VALUES
   (@b2, 'Lumine Traveler', 23, NULL);
 

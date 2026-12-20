@@ -140,7 +140,7 @@ function start(){
     const blockClass=pending?(WP.timeTone(ms)==='urgent'?'amber':''):b.status;
     const contact='<div class="booking-contact-head"><h4>'+esc(b.client)+'</h4><div class="booking-contact-lines"><span>'+icon('phone')+esc(phone)+'</span><span>'+icon('mail')+esc(email)+'</span></div></div>'+
       '<div class="booking-deadline '+blockClass+'"><dl class="booking-deadline-grid">'+
-      field('Issue Date',fmt(b.createdAt),'cal')+field('Amount',peso(b.total)+' · '+b.pax+' slots held','wallet')+
+      field('Issue Date',fmt(b.createdAt),'cal')+field('Amount',peso(b.total)+' · '+b.pax+(['pending','confirmed'].includes(b.status)?' slots held':' slots, released'),'wallet')+
       '<div><dt>Deadline</dt><dd>'+stamp(b.deadlineAt)+
       (pending?' · <span data-dialog-deadline="'+b.expiresAt+'">'+timeText(ms)+' left</span>':'')+'</dd>'+
       (!pending?'<small>'+label(b.status)+'</small>':'')+'</div></dl></div>';
@@ -163,7 +163,7 @@ function start(){
       '<div class="booking-reference"><b>Invoice '+esc(b.id)+'</b><button class="booking-copy" data-copy="'+esc(b.id)+'" aria-label="Copy Invoice Number" title="Copy Invoice Number">'+icon('copy')+'</button></div>'+
       '<span class="pill '+(paid?'confirmed':b.status==='pending'?'pending':b.status)+'">'+(paid?'Paid':'Unpaid')+'</span></div>'+
       '<div class="booking-payment-meta"><span>'+esc(b.paymentMethod||'—')+' · '+peso(b.total)+'</span></div></article></li></ol>';
-    body.innerHTML=(expiredInWindow?'<div class="booking-warning">The payment deadline for this booking has passed.</div>':'')+
+    body.innerHTML=(expiredInWindow?'<div class="booking-warning">The payment deadline for this booking has passed and its seats were released. If the customer paid late, you can still confirm it while seats are free.</div>':'')+
       section('Client Details',contact)+'<div class="booking-detail-row">'+section('Booking Information',info)+section('Travelers on This Trip',passengerTable)+'</div>'+
       section('Payment',payment);
     body.scrollTop=0;
@@ -178,7 +178,8 @@ function start(){
       const p=WP.pkgById(b.pkg)||{}, dep=(p.departures||[]).find(d=>d.start===b.departure)||{}, before=dep.booked||0, after=Math.max(0,before-b.pax);
       foot.innerHTML='<div class="booking-cancel-form"><label>Reason for Cancellation<select class="select" id="cancelReason" required><option value="">Select a Reason</option>'+
         ['Payment Not Received','Customer Request','Duplicate Booking','Other'].map(r=>'<option>'+r+'</option>').join('')+'</select></label>'+
-        '<p>Cancelling returns '+b.pax+' slots ('+before+' / '+(dep.seats||0)+' booked becomes '+after+' / '+(dep.seats||0)+')</p>'+
+        (b.status==='expired'?'<p>Its '+b.pax+' slots were already released when the payment deadline passed.</p>':
+        '<p>Cancelling returns '+b.pax+' slots ('+before+' / '+(dep.seats||0)+' booked becomes '+after+' / '+(dep.seats||0)+')</p>')+
         '<div class="booking-actions"><button class="btn" id="keepBooking">Keep Booking</button><button class="btn danger" id="doCancel" disabled>Cancel Booking</button></div></div>';
       $('#cancelReason').onchange=e=>$('#doCancel').disabled=!e.target.value;
       $('#keepBooking').onclick=()=>{cancelling=false;drawFoot();};
@@ -186,9 +187,12 @@ function start(){
       return;
     }
     if(expiredInWindow||b.status==='expired'){
-      // The deadline passed: it can no longer be confirmed, but cancelling releases its seats.
-      foot.innerHTML='<button class="btn danger" id="cancelBooking">Cancel Booking</button><button class="btn primary" disabled>Confirm Booking</button>';
-      $('#cancelBooking').onclick=()=>{cancelling=true;drawFoot();$('#cancelReason').focus();};return;
+      // The deadline passed and its seats were released. Staff can still confirm a late payment
+      // (the server checks the seats are still free), or cancel it.
+      foot.innerHTML='<button class="btn danger" id="cancelBooking">Cancel Booking</button>'+
+        '<span title="The customer paid late: confirm it if its seats are still free"><button class="btn primary booking-confirm" id="confirmBooking">Confirm Late Payment</button></span>';
+      $('#cancelBooking').onclick=()=>{cancelling=true;drawFoot();$('#cancelReason').focus();};
+      $('#confirmBooking').onclick=()=>act('confirmed');return;
     }
     foot.innerHTML=(canCancel?'<button class="btn danger" id="cancelBooking">Cancel Booking</button>':'')+
       (pending?'<span title="Mark the invoice paid and confirm the booking"><button class="btn primary booking-confirm" id="confirmBooking">Confirm Booking</button></span>':'');
@@ -199,7 +203,7 @@ function start(){
   let busy=false;
   function act(status,reason=''){
     const b=booking(current);if(!b||busy)return;
-    if(status==='confirmed'&&b.status!=='pending'){if(b.status==='expired')expire();return;}
+    if(status==='confirmed'&&!['pending','expired'].includes(b.status))return;
     if(status==='cancelled'&&(!['pending','confirmed','expired'].includes(b.status)||!reason))return;
     const before=pageRows().map(x=>x.id), index=before.indexOf(b.id);
     busy=true;foot.querySelectorAll('button').forEach(x=>x.disabled=true);

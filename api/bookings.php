@@ -2,8 +2,8 @@
 /*  The signed-in customer's bookings.
       GET  bookings.php?action=mine
       POST bookings.php?action=create      { nation, departure_date, travelers, phone, notes, method }
-      POST bookings.php?action=pay         { booking_id }
-      POST bookings.php?action=cancel      { booking_id }
+      POST bookings.php?action=pay         { booking_id }   not for Pay at Agency (staff confirm those)
+      POST bookings.php?action=cancel      { booking_id }   only before the departure date
       POST bookings.php?action=passengers  { booking_id, passengers: [{ passenger_id?, full_name, age, note }] }
 
     Card numbers, expiry, CVC and PayPal numbers are never sent here or stored (ERD rule).   */
@@ -74,6 +74,8 @@ switch (action()) {
                 'method'         => $r['payment_method'],
                 'payment_status' => $r['payment_status'],
                 'status'         => $status,
+                'can_pay'        => $unpaid && $status !== 'expired' && $r['payment_method'] !== 'Pay at Agency',
+                'can_cancel'     => in_array($r['status'], ['pending', 'confirmed'], true) && $r['departure_date'] > $today,
                 'passengers'     => $pax[$r['booking_id']] ?? [],
             ];
         }
@@ -124,7 +126,7 @@ switch (action()) {
         $in = body();
         $b  = own_booking(int_in($in, 'booking_id'), $uid);
         try {
-            q('CALL sp_pay_invoice(?)', [(int)$b['booking_id']])->closeCursor();
+            q('CALL sp_pay_invoice(?, 0)', [(int)$b['booking_id']])->closeCursor();   // 0 = the customer, not staff
         } catch (PDOException $e) {
             db_error($e);
         }
