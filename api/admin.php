@@ -3,16 +3,19 @@
       POST admin.php?action=login              { email, password }
       POST admin.php?action=logout
       GET  admin.php?action=me
-      GET  admin.php?action=dashboard          KPI cards, bookings per nation, earnings, pending queue, seat fill
       GET  admin.php?action=bookings           every booking (search/filter happens in the page)
       POST admin.php?action=booking_confirm    { booking_id }   marks the invoice paid
       POST admin.php?action=booking_cancel     { booking_id }
-      GET  admin.php?action=departures         packages + their departures with seats booked
-      POST admin.php?action=departure_save     { departure_id?, nation, package_name, date, days, price, seats, active }
-      POST admin.php?action=departure_delete   { departure_id }
+      GET  admin.php?action=packages           packages with departures, itinerary, places and delicacies
+      POST admin.php?action=package_save       { package_id?, nation, subtitle, description, days, nights, price,
+                                                 active, cover, hotel{name,image,caption},
+                                                 departures[], itinerary[], places[], delicacies[] }
+      POST admin.php?action=package_status     { package_id, active }
+      POST admin.php?action=package_delete     { package_id }
       GET  admin.php?action=passengers
       POST admin.php?action=passenger_save     { passenger_id, full_name, age, note }
       POST admin.php?action=passenger_delete   { passenger_id }
+      POST admin.php?action=account_save       { full_name, email, phone }   the signed-in admin's own details
 
     "expired" is not stored: it is a pending booking whose payment deadline has passed.   */
 
@@ -57,8 +60,11 @@ function booking_rows(string $where = '1=1', array $params = []): array
                 s.payment_method, s.payment_status, s.passengers_entered,
                 UNIX_TIMESTAMP(s.created_at) * 1000     AS created_ms,
                 UNIX_TIMESTAMP(s.payment_due_at) * 1000 AS due_ms,
-                (s.status = 'pending' AND s.payment_due_at < NOW()) AS is_expired
+                (s.status = 'pending' AND s.payment_due_at < NOW()) AS is_expired,
+                d.package_id, u.phone
            FROM v_booking_summary s
+           JOIN departures d ON d.departure_id = s.departure_id
+           JOIN users u      ON u.user_id = s.user_id
           WHERE $where
           ORDER BY s.created_at DESC, s.booking_id DESC",
         $params
@@ -69,6 +75,9 @@ function booking_rows(string $where = '1=1', array $params = []): array
         'id'             => $r['invoice_ref'],
         'client'         => $r['full_name'],
         'email'          => $r['email'],
+        'phone'          => $r['phone'],
+        'package_id'     => (int)$r['package_id'],
+        'departure_id'   => (int)$r['departure_id'],
         'nation'         => $r['nation_name'],
         'title'          => $r['package_name'],
         'departure_date' => $r['departure_date'],
@@ -81,8 +90,107 @@ function booking_rows(string $where = '1=1', array $params = []): array
         'payment_status' => $r['payment_status'],
         'status'         => $r['is_expired'] ? 'expired' : $r['status'],
         'createdAt'      => (int)$r['created_ms'],
+        'deadlineAt'     => (int)$r['due_ms'],
         'expiresAt'      => $r['status'] === 'pending' ? (int)$r['due_ms'] : null,
     ], $rows);
+}
+
+/* Every package with what the package editor needs. Past departures without bookings are left out (history). */
+function package_rows(): array
+{
+    $pkgs = [];
+    foreach (q('SELECT * FROM tour_packages ORDER BY package_id') as $p) {
+        $pkgs[(int)$p['package_id']] = [
+            'id'          => (int)$p['package_id'],
+            'nation'      => $p['nation_name'],
+            'name'        => $p['package_name'],
+            'subtitle'    => $p['tagline'],
+            'description' => $p['description'],
+            'price'       => (float)$p['price_per_person'],
+            'days'        => (int)$p['duration_days'],
+            'nights'      => (int)$p['duration_nights'],
+            'active'      => (bool)$p['is_active'],
+            'cover'       => (string)$p['cover_image_path'],
+            'hotel'       => ['name' => (string)$p['hotel_name'], 'image' => (string)$p['hotel_image_path'], 'caption' => (string)$p['hotel_caption']],
+            'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [],
+        ];
+    }
+    foreach (q("SELECT d.departure_id, d.package_id, d.departure_date, d.return_date, d.total_seats,
+                       COUNT(b.booking_id) AS n_bookings,
+                       COALESCE(SUM(CASE WHEN b.status <> 'cancelled' THEN b.num_travelers END), 0) AS booked
+                  FROM departures d LEFT JOIN bookings b ON b.departure_id = d.departure_id
+                 GROUP BY d.departure_id
+                HAVING d.departure_date >= CURDATE() OR n_bookings > 0
+                 ORDER BY d.departure_date") as $d) {
+        $pkgs[(int)$d['package_id']]['departures'][] = [
+            'id' => (int)$d['departure_id'], 'start' => $d['departure_date'], 'end' => $d['return_date'],
+            'seats' => (int)$d['total_seats'], 'booked' => (int)$d['booked'], 'bookings' => (int)$d['n_bookings'],
+        ];
+    }
+    foreach (q('SELECT * FROM itinerary_days ORDER BY package_id, day_number') as $d) {
+        $pkgs[(int)$d['package_id']]['itinerary'][] = [
+            'title' => $d['title'], 'description' => $d['description'], 'hotel' => (string)$d['overnight_hotel'],
+        ];
+    }
+    foreach (q('SELECT * FROM featured_stops ORDER BY package_id, stop_id') as $s) {
+        $pkgs[(int)$s['package_id']]['places'][] = [
+            'id' => (int)$s['stop_id'], 'name' => $s['stop_name'], 'description' => $s['description'], 'image' => $s['image_path'],
+        ];
+    }
+    foreach (q('SELECT * FROM delicacies ORDER BY package_id, delicacy_id') as $s) {
+        $pkgs[(int)$s['package_id']]['delicacies'][] = [
+            'id' => (int)$s['delicacy_id'], 'name' => $s['dish_name'], 'description' => (string)$s['description'], 'image' => $s['image_path'],
+        ];
+    }
+    return array_values($pkgs);
+}
+
+/* An image from the editor: a path inside assets/ is kept, an uploaded JPG/PNG (data URL) is saved
+   to assets/uploads/ under a random name. Anything else is dropped. */
+function save_photo(string $src): string
+{
+    if (preg_match('#^assets/[A-Za-z0-9 _./-]{1,240}$#', $src) && !str_contains($src, '..')) {
+        return $src;
+    }
+    if (!preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)$#', $src, $m)) {
+        return '';
+    }
+    $bytes = base64_decode($m[2], true);
+    if ($bytes === false || strlen($bytes) > 3 * 1024 * 1024) fail('Each photo must be under 3 MB.');
+    $info = @getimagesizefromstring($bytes);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) fail('Photos must be JPG or PNG images.');
+    $dir = dirname(__DIR__) . '/assets/uploads';
+    if (!is_dir($dir) && !mkdir($dir, 0775, true)) fail('Could not save the photo on the server.', 500);
+    $name = bin2hex(random_bytes(12)) . ($info[2] === IMAGETYPE_PNG ? '.png' : '.jpg');
+    if (file_put_contents($dir . '/' . $name, $bytes) === false) fail('Could not save the photo on the server.', 500);
+    return 'assets/uploads/' . $name;
+}
+
+/* Places (featured_stops) and delicacies: update kept rows by id, add new ones, delete removed ones. */
+function save_items(int $pkgId, array $items, string $table, string $idCol, string $nameCol): void
+{
+    $keep = [];
+    foreach ($items as $it) {
+        if (!is_array($it)) continue;
+        $id   = (int)($it['id'] ?? 0);
+        $name = mb_substr(trim((string)($it['name'] ?? '')), 0, 100);
+        $desc = mb_substr(trim((string)($it['description'] ?? '')), 0, 1000);
+        $img  = save_photo((string)($it['image'] ?? ''));
+        if ($name === '') continue;
+        if ($id && q("SELECT 1 FROM $table WHERE $idCol = ? AND package_id = ?", [$id, $pkgId])->fetchColumn()) {
+            q("UPDATE $table SET $nameCol = ?, description = ?, image_path = ? WHERE $idCol = ?", [$name, $desc, $img, $id]);
+        } elseif ($table === 'featured_stops') {
+            q('INSERT INTO featured_stops (package_id, stop_name, description, image_path, map_x, map_y) VALUES (?, ?, ?, ?, 50, 50)',
+              [$pkgId, $name, $desc, $img]);
+            $id = (int)db()->lastInsertId();
+        } else {
+            q('INSERT INTO delicacies (package_id, dish_name, description, image_path) VALUES (?, ?, ?, ?)', [$pkgId, $name, $desc, $img]);
+            $id = (int)db()->lastInsertId();
+        }
+        $keep[] = $id;
+    }
+    $ids = $keep ? implode(',', array_map('intval', $keep)) : '0';
+    q("DELETE FROM $table WHERE package_id = ? AND $idCol NOT IN ($ids)", [$pkgId]);
 }
 
 switch ($act) {
@@ -91,66 +199,6 @@ switch ($act) {
         body();
         destroy_session();
         respond([]);
-
-    case 'dashboard':
-        $kpis = q('SELECT * FROM v_admin_kpis')->fetch();
-
-        $nations = q('SELECT nation_name FROM tour_packages ORDER BY package_id')->fetchAll(PDO::FETCH_COLUMN);
-        $periods = [];
-        foreach (['day' => 1, 'week' => 7, 'month' => 30] as $key => $days) {
-            $from = date('Y-m-d 00:00:00', strtotime('-' . ($days - 1) . ' days'));
-            $counts = array_fill_keys($nations, 0);
-            foreach (q("SELECT nation_name, COUNT(*) AS n FROM v_booking_summary
-                         WHERE status = 'confirmed' AND created_at >= ? GROUP BY nation_name", [$from]) as $r) {
-                $counts[$r['nation_name']] = (int)$r['n'];
-            }
-            // Earnings per day (paid, not cancelled), used for the trend line.
-            $byDay = [];
-            foreach (q("SELECT DATE(i.created_at) AS d, SUM(i.total_amount) AS amt
-                          FROM invoices i JOIN bookings b ON b.booking_id = i.booking_id
-                         WHERE i.payment_status = 'paid' AND b.status <> 'cancelled' AND i.created_at >= ?
-                         GROUP BY DATE(i.created_at)", [$from]) as $r) {
-                $byDay[$r['d']] = (float)$r['amt'];
-            }
-            $trend = [];
-            $running = 0.0;
-            for ($i = $days - 1; $i >= 0; $i--) {
-                $d = date('Y-m-d', strtotime("-$i days"));
-                $running += $byDay[$d] ?? 0;
-                $trend[] = $running;
-            }
-            $periods[$key] = [
-                'nations' => array_keys($counts),
-                'vals'    => array_values($counts),
-                'earned'  => $running,
-                'trend'   => $trend,
-                'from'    => substr($from, 0, 10),
-                'to'      => date('Y-m-d'),
-            ];
-        }
-
-        $pending = booking_rows("s.status = 'pending'");
-        $awaiting = array_sum(array_column($pending, 'total'));
-
-        $packages = q(
-            "SELECT p.package_id, p.nation_name, p.package_name, p.is_active,
-                    COALESCE(SUM(a.total_seats), 0) AS seats, COALESCE(SUM(a.seats_booked), 0) AS booked
-               FROM tour_packages p
-               LEFT JOIN v_departure_availability a ON a.package_id = p.package_id AND a.departure_date > CURDATE()
-              WHERE p.is_active = 1
-              GROUP BY p.package_id ORDER BY p.package_id"
-        )->fetchAll();
-
-        respond([
-            'kpis'     => array_map(fn($v) => (float)$v, $kpis),
-            'periods'  => $periods,
-            'pending'  => $pending,
-            'awaiting' => $awaiting,
-            'packages' => array_map(fn($p) => [
-                'title' => $p['package_name'], 'nation' => $p['nation_name'],
-                'seats' => (int)$p['seats'], 'booked' => (int)$p['booked'],
-            ], $packages),
-        ]);
 
     case 'bookings':
         respond(['bookings' => booking_rows()]);
@@ -172,113 +220,179 @@ switch ($act) {
         }
         respond(['booking' => booking_rows('s.booking_id = ?', [$id])[0] ?? null]);
 
-    case 'departures':
-        $rows = q(
-            'SELECT a.departure_id, a.package_id, a.nation_name, a.package_name, a.departure_date, a.return_date,
-                    a.duration_days, a.duration_nights, a.price_per_person, a.total_seats, a.seats_booked,
-                    p.is_active
-               FROM v_departure_availability a
-               JOIN tour_packages p ON p.package_id = a.package_id
-              ORDER BY a.departure_date, a.nation_name'
-        )->fetchAll();
-        respond(['departures' => array_map(fn($r) => [
-            'id'         => (int)$r['departure_id'],
-            'package_id' => (int)$r['package_id'],
-            'title'      => $r['package_name'],
-            'nation'     => $r['nation_name'],
-            'date'       => $r['departure_date'],
-            'return'     => $r['return_date'],
-            'days'       => (int)$r['duration_days'],
-            'nights'     => (int)$r['duration_nights'],
-            'price'      => (float)$r['price_per_person'],
-            'seats'      => (int)$r['total_seats'],
-            'booked'     => (int)$r['seats_booked'],
-            'archived'   => !$r['is_active'],
-        ], $rows)]);
+    case 'packages':
+        respond(['packages' => package_rows()]);
 
-    case 'departure_save':
+    case 'package_save':
         $in     = body();
-        $depId  = int_in($in, 'departure_id');
+        $pkgId  = int_in($in, 'package_id');
         $nation = str_in($in, 'nation', 30);
-        $title  = str_in($in, 'title', 100);
-        $date   = str_in($in, 'date', 10);
+        $sub    = str_in($in, 'subtitle', 150);
+        $desc   = str_in($in, 'description', 2000);
         $days   = int_in($in, 'days');
+        $nights = int_in($in, 'nights');
         $price  = (float)($in['price'] ?? 0);
-        $seats  = int_in($in, 'seats');
         $active = !empty($in['active']);
+        $hotelIn = is_array($in['hotel'] ?? null) ? $in['hotel'] : [];
+        $hName  = str_in($hotelIn, 'name', 100);
+        $hCap   = str_in($hotelIn, 'caption', 150);
+        $deps   = is_array($in['departures'] ?? null) ? $in['departures'] : [];
+        $days_in   = is_array($in['itinerary'] ?? null) ? $in['itinerary'] : [];
+        $places    = is_array($in['places'] ?? null) ? $in['places'] : [];
+        $dishes    = is_array($in['delicacies'] ?? null) ? $in['delicacies'] : [];
 
-        if ($nation === '' || $title === '')                    fail('Please enter the package title and nation.');
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date))        fail('Please pick a departure date.');
-        if ($days < 1 || $days > 30)                            fail('Duration must be 1 to 30 days.');
-        if ($price <= 0)                                        fail('Price per pax must be more than 0.');
-        if ($seats < 1 || $seats > 999)                         fail('Total seats must be 1 to 999.');
+        if ($nation === '' || $sub === '')          fail('Enter a nation and subtitle first.');
+        if ($days < 1 || $days > 30)                fail('Days must be 1 to 30.');
+        if ($nights < 1 || $nights > 30)            fail('Nights must be 1 to 30 (the return date comes after departure).');
+        if ($price <= 0)                            fail('Price per person must be more than 0.');
+        if (count($deps) > 200 || count($days_in) > 30 || count($places) > 4 || count($dishes) > 4) fail('Too many items.');
+
+        // Check every departure before touching the database.
+        $clean = [];
+        foreach ($deps as $d) {
+            $date  = is_array($d) ? (string)($d['start'] ?? '') : '';
+            $seats = is_array($d) ? (int)($d['seats'] ?? 0) : 0;
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) fail('Every departure needs a valid date.');
+            if ($seats < 1 || $seats > 999)        fail('Seats must be 1 to 999 for every departure.');
+            if (isset($clean[$date]))              fail('Departure ' . $date . ' is listed twice.');
+            $clean[$date] = ['id' => (int)($d['id'] ?? 0), 'date' => $date, 'seats' => $seats];
+        }
+
+        // Cover and hotel photos: a kept path or a newly uploaded image (saved to assets/uploads/).
+        $cover  = save_photo((string)($in['cover'] ?? ''));
+        $hImage = save_photo((string)($hotelIn['image'] ?? ''));
+        $null   = fn($v) => $v === '' ? null : $v;
 
         $pdo = db();
         try {
             $pdo->beginTransaction();
-
-            $pkg = q('SELECT * FROM tour_packages WHERE nation_name = ?', [$nation])->fetch();
-            if ($pkg) {
-                // Same nation = same package: price, title, duration and visibility apply to all its departures.
-                $nights = ((int)$pkg['duration_days'] === $days) ? (int)$pkg['duration_nights'] : $days - 1;
-                q('UPDATE tour_packages SET package_name = ?, price_per_person = ?, duration_days = ?, duration_nights = ?,
-                          is_active = ?, updated_by = ? WHERE package_id = ?',
-                  [$title, $price, $days, $nights, $active ? 1 : 0, $admin['user_id'], $pkg['package_id']]);
-                $pkgId = (int)$pkg['package_id'];
-                if ($nights !== (int)$pkg['duration_nights']) {
-                    // ERD rule: return_date = departure_date + nights, so keep every departure in step.
-                    q('UPDATE departures SET return_date = departure_date + INTERVAL ? DAY WHERE package_id = ?', [$nights, $pkgId]);
-                }
+            if ($pkgId) {
+                if (!q('SELECT 1 FROM tour_packages WHERE package_id = ?', [$pkgId])->fetchColumn()) fail('Package not found.', 404);
+                q('UPDATE tour_packages SET nation_name = ?, tagline = ?, description = ?, price_per_person = ?,
+                          duration_days = ?, duration_nights = ?, is_active = ?, cover_image_path = ?,
+                          hotel_name = ?, hotel_image_path = ?, hotel_caption = ?, updated_by = ? WHERE package_id = ?',
+                  [$nation, $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $null($cover),
+                   $null($hName), $null($hImage), $null($hCap), $admin['user_id'], $pkgId]);
+                // ERD rule: return_date = departure_date + nights, so keep every departure in step.
+                q('UPDATE departures SET return_date = departure_date + INTERVAL ? DAY WHERE package_id = ?', [$nights, $pkgId]);
             } else {
-                $nights = $days - 1;
                 q('INSERT INTO tour_packages (nation_name, package_name, tagline, description, price_per_person,
-                                              duration_days, duration_nights, is_active, updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                  [$nation, $title, $title, '', $price, $days, $nights, $active ? 1 : 0, $admin['user_id']]);
+                                              duration_days, duration_nights, is_active, cover_image_path,
+                                              hotel_name, hotel_image_path, hotel_caption, updated_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                  [$nation, $nation . ' Expedition', $sub, $desc, $price, $days, $nights, $active ? 1 : 0, $null($cover),
+                   $null($hName), $null($hImage), $null($hCap), $admin['user_id']]);
                 $pkgId = (int)$pdo->lastInsertId();
             }
 
-            if ($depId) {
-                $booked = (int)q('SELECT COALESCE(SUM(num_travelers),0) FROM bookings WHERE departure_id = ? AND status <> \'cancelled\'',
-                                 [$depId])->fetchColumn();
-                if ($seats < $booked) {
-                    fail("This departure already has $booked travelers booked, so it needs at least $booked seats.");
-                }
-                q('UPDATE departures SET package_id = ?, departure_date = ?, return_date = ? + INTERVAL ? DAY, total_seats = ?
-                    WHERE departure_id = ?', [$pkgId, $date, $date, $nights, $seats, $depId]);
-            } else {
-                q('INSERT INTO departures (package_id, departure_date, return_date, total_seats) VALUES (?, ?, ? + INTERVAL ? DAY, ?)',
-                  [$pkgId, $date, $date, $nights, $seats]);
-                $depId = (int)$pdo->lastInsertId();
+            // Departures: update the ones kept, add new ones, remove upcoming ones that were taken off the list.
+            $existing = [];
+            foreach (q('SELECT d.departure_id, d.departure_date,
+                               (SELECT COUNT(*) FROM bookings b WHERE b.departure_id = d.departure_id) AS n_bookings,
+                               (SELECT COALESCE(SUM(b.num_travelers),0) FROM bookings b
+                                 WHERE b.departure_id = d.departure_id AND b.status <> \'cancelled\') AS booked
+                          FROM departures d WHERE d.package_id = ?', [$pkgId]) as $r) {
+                $existing[(int)$r['departure_id']] = $r;
             }
+            $kept = [];
+            foreach ($clean as $d) {
+                if ($d['id'] && isset($existing[$d['id']])) {
+                    $old = $existing[$d['id']];
+                    if ($d['seats'] < (int)$old['booked']) {
+                        fail('Departure ' . $old['departure_date'] . ' has ' . $old['booked'] . ' travelers booked, so it needs at least that many seats.');
+                    }
+                    if ($old['n_bookings'] > 0 && $d['date'] !== $old['departure_date']) {
+                        fail('Departure ' . $old['departure_date'] . ' has bookings, so its date cannot change.');
+                    }
+                    q('UPDATE departures SET departure_date = ?, return_date = ? + INTERVAL ? DAY, total_seats = ? WHERE departure_id = ?',
+                      [$d['date'], $d['date'], $nights, $d['seats'], $d['id']]);
+                    $kept[$d['id']] = true;
+                } else {
+                    q('INSERT INTO departures (package_id, departure_date, return_date, total_seats) VALUES (?, ?, ? + INTERVAL ? DAY, ?)',
+                      [$pkgId, $d['date'], $d['date'], $nights, $d['seats']]);
+                }
+            }
+            foreach ($existing as $id => $r) {
+                // Past departures are history: they are not shown in the editor, so leave them alone.
+                if (isset($kept[$id]) || $r['departure_date'] < date('Y-m-d')) continue;
+                if ($r['n_bookings'] > 0) fail('Departure ' . $r['departure_date'] . ' has bookings, so it cannot be removed.');
+                q('DELETE FROM departures WHERE departure_id = ?', [$id]);
+            }
+
+            // Itinerary: one row per day, replaced as a whole.
+            q('DELETE FROM itinerary_days WHERE package_id = ?', [$pkgId]);
+            foreach (array_values($days_in) as $i => $d) {
+                if (!is_array($d)) continue;
+                $hotel = mb_substr(trim((string)($d['hotel'] ?? '')), 0, 100);
+                q('INSERT INTO itinerary_days (package_id, day_number, title, description, overnight_hotel) VALUES (?, ?, ?, ?, ?)',
+                  [$pkgId, $i + 1, mb_substr(trim((string)($d['title'] ?? '')), 0, 100),
+                   mb_substr(trim((string)($d['description'] ?? '')), 0, 1000), $hotel === '' ? null : $hotel]);
+            }
+
+            // Places and delicacies keep their ids so map positions and ratings survive an edit.
+            save_items($pkgId, $places, 'featured_stops', 'stop_id', 'stop_name');
+            save_items($pkgId, $dishes, 'delicacies', 'delicacy_id', 'dish_name');
+
             $pdo->commit();
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             if (($e->errorInfo[1] ?? 0) === 1062) {
-                fail("$nation already has a departure on that date.", 409);
+                fail(str_contains($e->getMessage(), 'uq_packages_nation')
+                    ? "There is already a package for $nation." : 'Two departures share the same date.', 409);
             }
             db_error($e);
         }
-        respond(['departure_id' => $depId]);
+        respond(['package_id' => $pkgId]);
 
-    case 'departure_delete':
-        $id = int_in(body(), 'departure_id');
+    case 'package_status':
+        $in = body();
+        $id = int_in($in, 'package_id');
+        q('UPDATE tour_packages SET is_active = ?, updated_by = ? WHERE package_id = ?', [!empty($in['active']) ? 1 : 0, $admin['user_id'], $id]);
+        respond([]);
+
+    case 'package_delete':
+        $id  = int_in(body(), 'package_id');
+        $pdo = db();
         try {
-            $n = q('DELETE FROM departures WHERE departure_id = ?', [$id])->rowCount();
+            $pdo->beginTransaction();
+            if ((int)q('SELECT COUNT(*) FROM bookings b JOIN departures d ON d.departure_id = b.departure_id WHERE d.package_id = ?', [$id])->fetchColumn()) {
+                fail('This package has bookings, so it cannot be deleted. Make it inactive instead.', 409);
+            }
+            q('DELETE FROM departures WHERE package_id = ?', [$id]);
+            $n = q('DELETE FROM tour_packages WHERE package_id = ?', [$id])->rowCount();   // stops, days, dishes cascade
+            if (!$n) fail('Package not found.', 404);
+            $pdo->commit();
         } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             db_error($e);
         }
-        if (!$n) fail('Departure not found.', 404);
         respond([]);
+
+    case 'account_save':
+        $in    = body();
+        $name  = str_in($in, 'full_name', 60);
+        $email = strtolower(str_in($in, 'email', 254));
+        $phone = str_in($in, 'phone', 20);
+        if ($name === '')                                  fail('Enter your name.');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL))    fail('Enter a valid email address.');
+        try {
+            q('UPDATE users SET full_name = ?, email = ?, phone = ? WHERE user_id = ?', [$name, $email, $phone, $admin['user_id']]);
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) === 1062) fail('Another account already uses that email.', 409);
+            db_error($e);
+        }
+        $_SESSION['user'] = array_merge($_SESSION['user'] ?? [], ['full_name' => $name, 'email' => $email, 'phone' => $phone]);
+        respond(['user' => current_user()]);
 
     case 'passengers':
         $rows = q(
             'SELECT ps.passenger_id, ps.full_name, ps.age, ps.note, s.booking_id, s.invoice_ref, s.full_name AS booker,
-                    u.phone AS booker_phone, s.nation_name, s.package_name, s.departure_id, s.departure_date, s.status,
+                    u.phone AS booker_phone, u.email AS booker_email, d.package_id, s.nation_name, s.package_name, s.departure_id, s.departure_date, s.status,
                     (s.status = \'pending\' AND s.payment_due_at < NOW()) AS is_expired
                FROM passengers ps
                JOIN v_booking_summary s ON s.booking_id = ps.booking_id
                JOIN users u ON u.user_id = s.user_id
+               JOIN departures d ON d.departure_id = s.departure_id
               ORDER BY s.departure_date, s.booking_id, ps.passenger_id'
         )->fetchAll();
         respond(['passengers' => array_map(fn($r) => [
@@ -290,6 +404,8 @@ switch ($act) {
             'booking_id' => (int)$r['booking_id'],
             'booker'     => $r['booker'],
             'phone'      => $r['booker_phone'],
+            'email'      => $r['booker_email'],
+            'package_id' => (int)$r['package_id'],
             'nation'     => $r['nation_name'],
             'title'      => $r['package_name'],
             'departure_id' => (int)$r['departure_id'],

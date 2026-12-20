@@ -1,6 +1,7 @@
 (function(){
   'use strict';
-  if(!WP.mount('activity'))return;
+WP.boot('activity').then(ok=>{if(ok)start();});
+function start(){
   const {$,icon,esc}=WP;
   if(WP.session()?.user!=='director'){
     $('#activityCard').hidden=true;$('#activityDenied').hidden=false;return;
@@ -34,8 +35,8 @@
         /restored/i.test(raw)?'Restored package':/deleted/i.test(raw)?'Deleted package':raw;
     }
     if(l.type==='passenger'&&!l.action)action=/removed/i.test(raw)?'Removed passenger':/updated/i.test(raw)?'Edited passenger':raw;
-    const actor=l.actor||(l.detail==='System'||type==='system'?'System':'Maria D.');
-    const role=l.role??(actor==='System'||actor==='Unknown user'?'':'Director');
+    const actor=l.actor||(l.detail==='System'||type==='system'?'System':'Admin');
+    const role=l.role??(actor==='System'||actor==='Unknown user'?'':'Admin');
     const targetType=l.targetType||(l.type==='booking'?'booking':l.type==='package'?'package':l.type==='passenger'?'passenger':'none');
     let targetId=l.targetId||(targetType==='booking'?invoice:'');
     let target=targetType==='booking'?(targetId||title):title;
@@ -50,8 +51,8 @@
     if(l.type==='passenger'&&!l.action){targetId=String(l.detail||'').match(/INV-\d+/i)?.[0]||'';target=String(l.detail||'').split(' · ')[0]||title;}
     if(targetType==='none')target='None';
     let detail=String(l.detail||'');
-    if(/confirmed booking/i.test(action))detail='Payment reference verified';
-    else if(detail==='System'||detail.startsWith('Maria D. ·'))detail='Booking '+lower;
+    if(/confirmed booking/i.test(action))detail='Invoice marked paid';
+    else if(detail==='System')detail='Booking '+lower;
     else if(!l.action&&type==='package'&&target!==title)detail=String(l.detail||'').split(' · ').slice(1).join(' · ')||action;
     const tone=/failed|cancelled|removed|deleted|deactivated/i.test(action)?'red':
       /sign-in|signed in|signed out/i.test(action)?'blue':/confirmed|verified|published|active|restored/i.test(action)?'green':
@@ -107,7 +108,7 @@
     $('#activityCount').textContent=list.length+' entr'+(list.length===1?'y':'ies');
     $('#activityPage').textContent=list.length?(start+1)+' to '+(start+rows.length)+' of '+list.length:'0 entries';
     $('#activityPrev').disabled=S.page===1;$('#activityNext').disabled=S.page===pages;
-    $('#activityRetention').textContent='Entries cannot be edited or deleted. Kept for '+(source.retentionMonths||12)+' months.';
+    $('#activityRetention').textContent='The database has no activity log table yet, so this list only shows changes made in this browser tab and clears when you sign out.';
     let last='';
     $('#activityRows').innerHTML=rows.map(l=>{
       const key=dayKey(l.t), open=S.expanded.has(l.index), href=targetLink(l);
@@ -148,4 +149,5 @@
     const row=e.target.closest('[data-row]');if(row)expand(+row.dataset.row);
   };
   filters();render();
+}
 })();

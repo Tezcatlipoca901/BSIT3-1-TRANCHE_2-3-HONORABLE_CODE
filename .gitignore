@@ -2,3 +2,6 @@ assets.zip
 
 # local database password (copy api/config.sample.php)
 api/config.local.php
+
+# photos uploaded from the admin package editor (runtime data, not source)
+assets/uploads/

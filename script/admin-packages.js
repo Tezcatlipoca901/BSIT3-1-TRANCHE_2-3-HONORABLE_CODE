@@ -1,5 +1,6 @@
 (function(){
-  if(!WP.mount('packages')) return;
+WP.boot('packages').then(ok=>{if(ok)start();});
+function start(){
   const {$,$$,icon,esc,peso}=WP;
   $('#icD1').innerHTML=icon('down').replace('class="ic ','class="ic r '); $('#icD2').innerHTML=icon('down').replace('class="ic ','class="ic r ');
   $('#icPlus').innerHTML=icon('plus');
@@ -7,7 +8,6 @@
   const S={tab:'all',nation:'',sort:'soon',q:new URLSearchParams(location.search).get('q')||''};
   $('#topSearch').value=S.q;
   const TABS=[['all','All'],['active','Active'],['sold-out','Sold Out'],['draft','Draft'],['inactive','Inactive'],['archived','Archived']];
-  const imageNames=new Set(['mondstadt','liyue','inazuma','sumeru','natlan','fontaine','snezhnaya']);
   const descriptions={
     Mondstadt:'Explore the city of freedom, its windmills, and the rolling countryside.',
     Liyue:'Discover a bustling harbor, stone terraces, and mountain views.',
@@ -33,8 +33,8 @@
     $('#tabs').innerHTML=TABS.map(t=>`<button class="tab admin-filter-tab${S.tab===t[0]?' active':''}" data-t="${t[0]}" aria-pressed="${S.tab===t[0]}">${t[1]} (${cnt(t[0])})</button>`).join('');
     const rows=list();
     $('#grid').innerHTML=rows.map(p=>{
-      const st=WP.pkgStatus(p),left=Math.max(0,p.seats-p.booked),slug=p.nation.toLowerCase();
-      const image=p.imageData?`<img class="pk-cover-image" src="${esc(p.imageData)}" alt="">`:p.imageRemoved?'':imageNames.has(slug)?`<img class="pk-cover-image" src="../assets/${slug}.png" alt="">`:'';
+      const st=WP.pkgStatus(p),left=Math.max(0,p.seats-p.booked);
+      const image=p.cover?`<img class="pk-cover-image" src="${esc(WP.assetSrc(p.cover))}" alt="">`:'';
       return `<article class="pk-card pk-cover" data-id="${p.id}">
         ${image}<div class="pk-cover-shade"></div>
         <span class="pill pk-status ${st}"><i class="dot"></i>${label[st]}</span>
@@ -88,8 +88,7 @@
     const finish=message=>{
       window.removeEventListener('message',receive);overlay.remove();previous?.focus();
       if(message){
-        try{Object.assign(WP.state(),JSON.parse(sessionStorage.getItem('wpg_state')));}catch(e){}
-        renderNations();render();WP.toast(message);
+        WP.load('packages','bookings').then(()=>{renderNations();render();WP.toast(message);},e=>WP.toastError(e.message));
       }
     };
     const receive=e=>{
@@ -104,10 +103,19 @@
   }
   function del(id){
     const p=WP.pkgById(id);
-    if(p.booked||WP.bookings().some(b=>b.pkg===id)){
-      WP.modal({title:'Package Has Bookings',sub:esc(p.nation),body:'<p>Archive this package to hide it and keep its booking records.</p>',actions:[{label:'Close'},{label:'Archive Package',cls:'primary',onClick:()=>{p.archived=true;WP.save();render();WP.toast('Package archived');}}]}).el.classList.add('wizard-confirm-centered');return;
+    const reload=msg=>WP.load('packages').then(()=>{renderNations();render();WP.toast(msg);});
+    if(p.bookingCount||WP.bookings().some(b=>b.pkg===id)){
+      WP.modal({title:'Package Has Bookings',sub:esc(p.nation),body:'<p>Make this package inactive to hide it from customers and keep its booking records.</p>',actions:[{label:'Close'},{label:'Make Inactive',cls:'primary',onClick:()=>{
+        WP.post('package_status',{package_id:p.pid,active:false}).then(()=>{
+          WP.logAdd('package',p.title,'Package made inactive',{action:'Changed package status',targetType:'package',targetId:id,changes:[{field:'Status',before:'Active',after:'Inactive'}]});
+          return reload('Package made inactive');
+        }).catch(e=>WP.toastError(e.message));}}]}).el.classList.add('wizard-confirm-centered');return;
     }
-    WP.modal({title:'Delete Package?',sub:esc(p.title),body:`<p style="color:var(--muted);margin:8px 0">This removes the package from the catalog${p.booked?` and ${p.booked} booked seat${p.booked===1?'':'s'} will no longer be linked to it`:''}. Sample data only — it comes back after a new sign-in.</p>`,actions:[{label:'Keep Package'},{label:'Delete',cls:'danger-solid',onClick:()=>{const s=WP.state();s.pkgs=s.pkgs.filter(x=>x.id!==id);WP.logAdd('package','Package deleted',`${p.title} · ${p.nation}`);WP.save();WP.toast('Package deleted');renderNations();render();}}]}).el.classList.add('wizard-confirm-centered');
+    WP.modal({title:'Delete Package?',sub:esc(p.title),body:'<p style="color:var(--muted);margin:8px 0">This permanently removes the package, its departures, itinerary, places and delicacies.</p>',actions:[{label:'Keep Package'},{label:'Delete',cls:'danger-solid',onClick:()=>{
+      WP.post('package_delete',{package_id:p.pid}).then(()=>{
+        WP.logAdd('package',p.title,'Package deleted',{action:'Deleted package',targetType:'package',targetId:id,missing:true,changes:[{field:'Package',before:p.title,after:'Deleted'}]});
+        return reload('Package deleted');
+      }).catch(e=>WP.toastError(e.message));}}]}).el.classList.add('wizard-confirm-centered');
   }
   renderNations(); render();
   const notice=sessionStorage.getItem('wpg_package_notice');
@@ -115,5 +123,6 @@
   if(new URLSearchParams(location.search).get('new')==='1') form();
   const editId=new URLSearchParams(location.search).get('edit');
   if(editId&&WP.pkgById(editId))form(editId);
+}
 })();
 
