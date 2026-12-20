@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-WP.boot('activity').then(ok=>{if(ok)start();});
+WP.boot('activity').then(ok=>{if(ok)WP.loadLog().then(start,e=>WP.toastError('Could not load the Activity Log: '+e.message));});
 function start(){
   const {$,icon,esc}=WP;
   if(WP.session()?.user!=='director'){
@@ -9,7 +9,7 @@ function start(){
   const categories=[['all','All'],['booking','Bookings'],['package','Packages'],['passenger','Passengers'],
     ['team','Team and settings'],['signin','Sign-ins'],['system','System']];
   const S={tab:'all',q:'',admin:'all',range:'all',page:1,expanded:new Set(),collapsed:new Set()};
-  const size=20, source=WP.state();
+  const size=20;
   const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const today=dayKey(Date.now()), yesterday=(()=>{const d=new Date();d.setDate(d.getDate()-1);return dayKey(d);})();
   const dateText=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
@@ -72,7 +72,7 @@ function start(){
     }
     return '';
   }
-  function entries(){return (source.log||[]).map(normalize).sort((a,b)=>b.t-a.t||a.index-b.index);}
+  function entries(){return WP.log().map(normalize).sort((a,b)=>b.t-a.t||a.index-b.index);}
   function filters(){
     $('#activityTabs').innerHTML=categories.map(([id,name])=>'<button class="admin-filter-tab'+(S.tab===id?' active':'')+'" data-tab="'+id+'" aria-pressed="'+(S.tab===id)+'">'+esc(name)+'</button>').join('');
     const admins=[...new Set(entries().map(l=>l.actor).concat(['System']))].sort();
@@ -108,7 +108,7 @@ function start(){
     $('#activityCount').textContent=list.length+' entr'+(list.length===1?'y':'ies');
     $('#activityPage').textContent=list.length?(start+1)+' to '+(start+rows.length)+' of '+list.length:'0 entries';
     $('#activityPrev').disabled=S.page===1;$('#activityNext').disabled=S.page===pages;
-    $('#activityRetention').textContent='The database has no activity log table yet, so this list only shows changes made in this browser tab and clears when you sign out.';
+    $('#activityRetention').textContent='Saved in the database: every admin action and sign-in, with the time and who did it. Shows the latest 2,000 entries.';
     let last='';
     $('#activityRows').innerHTML=rows.map(l=>{
       const key=dayKey(l.t), open=S.expanded.has(l.index), href=targetLink(l);

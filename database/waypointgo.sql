@@ -6,9 +6,10 @@
 --
 --  Re-running this file DROPS and rebuilds the whole `waypointgo` database.
 --
---  Tables (11, as in the ERD):
+--  Tables (12; activity_logs was added after ERD v3):
 --    users, inquiries, tour_packages, departures, bookings, invoices,
---    invoice_items, passengers, featured_stops, itinerary_days, delicacies
+--    invoice_items, passengers, featured_stops, itinerary_days, delicacies,
+--    activity_logs
 --
 --  Helpers (not tables, so they are not on the ERD):
 --    v_departure_availability  available seats = total_seats - travelers booked (ERD legend)
@@ -225,6 +226,26 @@ CREATE TABLE delicacies (
   CONSTRAINT fk_delicacies_package FOREIGN KEY (package_id)
     REFERENCES tour_packages (package_id) ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT chk_delicacies_rating CHECK (star_rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB;
+
+-- Admin Activity Log: one row per admin action, written by api/admin.php in the same request as the
+-- action, so the time and the admin cannot be faked. Rows are kept when an admin account is removed.
+CREATE TABLE activity_logs (
+  log_id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id     INT UNSIGNED NULL,                     -- NULL for a failed sign-in by an unknown email
+  actor_name   VARCHAR(100) NOT NULL,                 -- name at the time (accounts can be renamed)
+  category     ENUM('booking','package','passenger','team','signin','system') NOT NULL,
+  action       VARCHAR(60)  NOT NULL,                 -- e.g. Confirmed booking, Edited package
+  title        VARCHAR(150) NOT NULL,
+  detail       VARCHAR(255) NULL,
+  target_type  ENUM('booking','package','passenger','none') NOT NULL DEFAULT 'none',
+  target_id    VARCHAR(30)  NULL,                     -- invoice ref, package id or passenger id
+  changes      JSON         NULL,                     -- [{field, before, after}] for the Before/After view
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_activity_created (created_at),
+  KEY idx_activity_admin (admin_id),
+  CONSTRAINT fk_activity_admin FOREIGN KEY (admin_id)
+    REFERENCES users (user_id) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 

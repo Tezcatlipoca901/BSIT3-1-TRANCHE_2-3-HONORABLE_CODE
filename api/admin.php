@@ -16,10 +16,46 @@
       POST admin.php?action=passenger_save     { passenger_id, full_name, age, note }
       POST admin.php?action=passenger_delete   { passenger_id }
       POST admin.php?action=account_save       { full_name, email, phone }   the signed-in admin's own details
+      GET  admin.php?action=activity           the Activity Log (newest first, last 2000 entries)
+      POST admin.php?action=log                { action, title, detail?, changes? }   settings kept in the browser
+
+    Activity Log: every action above that changes something writes one activity_logs row itself, with the
+    signed-in admin and the server time. A request may add  log: { title?, detail?, changes? }  to describe
+    the change for the Before/After view; the category, action and target are always set here.
 
     "expired" is not stored: it is a pending booking whose payment deadline has passed.   */
 
 require __DIR__ . '/_bootstrap.php';
+
+/* ---------- Activity Log ---------- */
+function clip($v, int $max): string
+{
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', (string)(is_scalar($v) ? $v : ''))), 0, $max);
+}
+/* Writes one Activity Log row. $in is the request body: its optional "log" adds a description. A failure here is
+   logged on the server but never undoes or fails the admin action, which has already been saved. */
+function log_activity(?array $admin, string $category, string $action, string $title, ?string $detail = null,
+                      string $targetType = 'none', $targetId = null, array $in = []): void
+{
+    $extra = is_array($in['log'] ?? null) ? $in['log'] : [];
+    $title  = clip($extra['title'] ?? '', 150) ?: clip($title, 150);
+    $detail = clip($extra['detail'] ?? '', 255) ?: clip((string)$detail, 255);
+    $changes = [];
+    foreach (array_slice(is_array($extra['changes'] ?? null) ? $extra['changes'] : [], 0, 40) as $c) {
+        if (!is_array($c) || clip($c['field'] ?? '', 80) === '') continue;
+        $changes[] = ['field' => clip($c['field'], 80), 'before' => clip($c['before'] ?? '', 300), 'after' => clip($c['after'] ?? '', 300)];
+    }
+    try {
+        q('INSERT INTO activity_logs (admin_id, actor_name, category, action, title, detail, target_type, target_id, changes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [$admin['user_id'] ?? null, clip($admin['full_name'] ?? 'Unknown user', 100) ?: 'Unknown user', $category,
+           clip($action, 60), $title !== '' ? $title : clip($action, 150), $detail !== '' ? $detail : null, $targetType,
+           $targetId === null || $targetId === '' ? null : clip($targetId, 30),
+           $changes ? json_encode($changes, JSON_UNESCAPED_UNICODE) : null]);
+    } catch (Throwable $e) {
+        error_log('activity log: ' . $e->getMessage());
+    }
+}
 
 $act = action();
 
@@ -38,10 +74,13 @@ if ($act === 'login') {
 
     if (!$passwordOk || !$user || $user['role'] !== 'admin') {
         record_login_failure('admin', $email);
+        // Anyone can type an admin's email, so a failed attempt is never shown as that admin.
+        log_activity(['user_id' => null, 'full_name' => 'Unknown user'], 'signin', 'Failed sign-in', $email, 'Incorrect email or password');
         fail('Incorrect email or password.', 401);
     }
     clear_login_failures('admin', $email);
     sign_in($user);
+    log_activity($user, 'signin', 'Signed in', $user['full_name'], 'Admin sign-in');
     respond(['user' => current_user(), 'csrf' => csrf_token()]);
 }
 if ($act === 'me') {
@@ -197,6 +236,7 @@ switch ($act) {
 
     case 'logout':
         body();
+        log_activity($admin, 'signin', 'Signed out', $admin['full_name'], 'Admin sign-out');
         destroy_session();
         respond([]);
 
@@ -204,21 +244,29 @@ switch ($act) {
         respond(['bookings' => booking_rows()]);
 
     case 'booking_confirm':
-        $id = int_in(body(), 'booking_id');
+        $in = body();
+        $id = int_in($in, 'booking_id');
         try {
             q('CALL sp_pay_invoice(?)', [$id])->closeCursor();
         } catch (PDOException $e) {
             db_error($e);
         }
-        respond(['booking' => booking_rows('s.booking_id = ?', [$id])[0] ?? null]);
+        $row = booking_rows('s.booking_id = ?', [$id])[0] ?? null;
+        log_activity($admin, 'booking', 'Confirmed booking', $row['id'] ?? "Booking $id", 'Invoice marked paid', 'booking', $row['id'] ?? null, $in);
+        respond(['booking' => $row]);
 
     case 'booking_cancel':
-        $id = int_in(body(), 'booking_id');
+        $in = body();
+        $id = int_in($in, 'booking_id');
+        $reason = clip($in['reason'] ?? '', 200);
         $n = q("UPDATE bookings SET status = 'cancelled' WHERE booking_id = ? AND status IN ('pending','confirmed')", [$id])->rowCount();
         if (!$n) {
             fail('Booking not found or it can no longer be cancelled.', 409);
         }
-        respond(['booking' => booking_rows('s.booking_id = ?', [$id])[0] ?? null]);
+        $row = booking_rows('s.booking_id = ?', [$id])[0] ?? null;
+        log_activity($admin, 'booking', 'Cancelled booking', $row['id'] ?? "Booking $id",
+                     $reason !== '' ? 'Reason: ' . $reason : 'Booking cancelled', 'booking', $row['id'] ?? null, $in);
+        respond(['booking' => $row]);
 
     case 'packages':
         respond(['packages' => package_rows()]);
@@ -342,16 +390,24 @@ switch ($act) {
             }
             db_error($e);
         }
+        log_activity($admin, 'package', $in['package_id'] ?? 0 ? 'Edited package' : 'Created package', $nation,
+                     $in['package_id'] ?? 0 ? 'Package updated' : 'Package created', 'package', $pkgId, $in);
         respond(['package_id' => $pkgId]);
 
     case 'package_status':
         $in = body();
         $id = int_in($in, 'package_id');
+        $nation = q('SELECT nation_name FROM tour_packages WHERE package_id = ?', [$id])->fetchColumn();
+        if ($nation === false) fail('Package not found.', 404);
         q('UPDATE tour_packages SET is_active = ?, updated_by = ? WHERE package_id = ?', [!empty($in['active']) ? 1 : 0, $admin['user_id'], $id]);
+        log_activity($admin, 'package', 'Changed package status', $nation,
+                     !empty($in['active']) ? 'Package made active' : 'Package made inactive', 'package', $id, $in);
         respond([]);
 
     case 'package_delete':
-        $id  = int_in(body(), 'package_id');
+        $in  = body();
+        $id  = int_in($in, 'package_id');
+        $nation = q('SELECT nation_name FROM tour_packages WHERE package_id = ?', [$id])->fetchColumn();
         $pdo = db();
         try {
             $pdo->beginTransaction();
@@ -366,6 +422,7 @@ switch ($act) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             db_error($e);
         }
+        log_activity($admin, 'package', 'Deleted package', (string)$nation, 'Package deleted', 'package', $id, $in);
         respond([]);
 
     case 'account_save':
@@ -382,6 +439,8 @@ switch ($act) {
             db_error($e);
         }
         $_SESSION['user'] = array_merge($_SESSION['user'] ?? [], ['full_name' => $name, 'email' => $email, 'phone' => $phone]);
+        log_activity(array_merge($admin, ['full_name' => $name]), 'team', 'Account details updated', 'Account details updated',
+                     null, 'none', null, $in);
         respond(['user' => current_user()]);
 
     case 'passengers':
@@ -421,14 +480,46 @@ switch ($act) {
         $note = str_in($in, 'note', 300);
         if ($name === '')   fail('Please enter the passenger\'s full name.');
         if ($age === false) fail('Enter a valid age (0-120).');
+        if (!q('SELECT 1 FROM passengers WHERE passenger_id = ?', [$id])->fetchColumn()) fail('Passenger not found.', 404);
         q('UPDATE passengers SET full_name = ?, age = ?, note = ? WHERE passenger_id = ?', [$name, $age, $note === '' ? null : $note, $id]);
+        log_activity($admin, 'passenger', 'Edited passenger', $name, 'Passenger details edited', 'passenger', $id, $in);
         respond([]);
 
     case 'passenger_delete':
-        $id = int_in(body(), 'passenger_id');
-        if (!q('DELETE FROM passengers WHERE passenger_id = ?', [$id])->rowCount()) {
+        $in = body();
+        $id = int_in($in, 'passenger_id');
+        $p  = q('SELECT ps.full_name, i.invoice_ref FROM passengers ps JOIN invoices i ON i.booking_id = ps.booking_id
+                  WHERE ps.passenger_id = ?', [$id])->fetch();
+        if (!$p || !q('DELETE FROM passengers WHERE passenger_id = ?', [$id])->rowCount()) {
             fail('Passenger not found.', 404);
         }
+        log_activity($admin, 'passenger', 'Removed passenger', $p['invoice_ref'], $p['full_name'] . ' removed', 'booking', $p['invoice_ref'], $in);
+        respond([]);
+
+    case 'activity':
+        $rows = q('SELECT log_id, actor_name, category, action, title, detail, target_type, target_id, changes,
+                          UNIX_TIMESTAMP(created_at) * 1000 AS t
+                     FROM activity_logs ORDER BY created_at DESC, log_id DESC LIMIT 2000')->fetchAll();
+        respond(['log' => array_map(fn($r) => [
+            'id'         => (int)$r['log_id'],
+            't'          => (int)$r['t'],
+            'type'       => $r['category'],
+            'action'     => $r['action'],
+            'title'      => $r['title'],
+            'detail'     => (string)$r['detail'],
+            'actor'      => $r['actor_name'],
+            'role'       => $r['category'] === 'system' ? '' : 'Admin',
+            'targetType' => $r['target_type'],
+            'targetId'   => (string)$r['target_id'],
+            'changes'    => $r['changes'] ? json_decode($r['changes'], true) : [],
+        ], $rows)]);
+
+    case 'log':   // settings that are still kept in the browser (booking rules, payment methods)
+        $in = body();
+        $action = clip($in['action'] ?? '', 60);
+        if ($action === '') fail('Describe the change.');
+        log_activity($admin, 'team', $action, clip($in['title'] ?? '', 150) ?: $action, clip($in['detail'] ?? '', 255), 'none', null,
+                     ['log' => ['changes' => $in['changes'] ?? []]]);
         respond([]);
 
     default:

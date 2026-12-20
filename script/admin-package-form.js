@@ -292,16 +292,14 @@ function start(){
       places:data.places.map(packItem),delicacies:data.delicacies.map(packItem),
       cover:imagePath({photo:data.cover}),
       hotel:{name:(data.hotel.name||'').trim(),caption:(data.hotel.caption||'').trim(),image:imagePath({photo:data.hotel.photo})}};
+    // The server writes the Activity Log entry; this describes the change for the Before/After view.
+    const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
+      .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
+    const priceChanged=existing&&+before.price!==+payload.price;
+    payload.log={title,changes,detail:priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):
+      existing?'Package details updated':mode==='draft'?'Draft saved':'Package published'};
     saving=true;$('#next').disabled=$('#save').disabled=true;
-    WP.post('package_save',payload).then(r=>{
-      const savedId=String(r.package_id);
-      const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
-        .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
-      const priceChanged=existing&&+before.price!==+payload.price;
-      if(!existing||changes.length)WP.logAdd('package',title,priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):
-        existing?'Package details updated':mode==='draft'?'Draft saved':'Package published',{
-        action:existing?'Edited package':mode==='draft'?'Created package as draft':'Published package',
-        targetType:'package',targetId:savedId,changes,step:priceChanged?'Price and departures. Applies to new bookings only.':''});
+    WP.post('package_save',payload).then(()=>{
       returnToList(mode==='publish'?title+' is now live':mode==='draft'?'Draft saved':'Changes saved');
     },e=>{saving=false;$('#next').disabled=$('#save').disabled=false;notice(e.message);});
   }
@@ -311,9 +309,8 @@ function start(){
     confirmModal({title:hidden?'Show package again?':'Make package inactive?',
       body:'<p>'+(hidden?'Customers will see this package in the catalog again.':'This hides the package from customers and keeps every booking record.')+'</p>',
       actions:[{label:'Keep package'},{label:hidden?'Make active':'Make inactive',cls:'primary',onClick:()=>{
-        WP.post('package_status',{package_id:existing.pid,active:hidden}).then(()=>{
-          WP.logAdd('package',existing.title,hidden?'Package made active':'Package made inactive',{action:'Changed package status',targetType:'package',targetId:id,
-            changes:[{field:'Status',before:hidden?'Inactive':'Active',after:hidden?'Active':'Inactive'}]});
+        WP.post('package_status',{package_id:existing.pid,active:hidden,log:{title:existing.title,
+            changes:[{field:'Status',before:hidden?'Inactive':'Active',after:hidden?'Active':'Inactive'}]}}).then(()=>{
           returnToList(hidden?'Package is active':'Package made inactive');
         },e=>notice(e.message));
       }}]});
@@ -322,9 +319,7 @@ function start(){
     if(!existing||hasBookings)return;
     confirmModal({title:'Delete this package permanently?',body:'<p>This cannot be undone.</p>',actions:[
       {label:'Keep package'},{label:'Delete package',cls:'danger-solid',onClick:()=>{
-        WP.post('package_delete',{package_id:existing.pid}).then(()=>{
-          WP.logAdd('package',existing.title,'Package deleted',{action:'Deleted package',targetType:'package',targetId:id,missing:true,
-            changes:[{field:'Package',before:existing.title,after:'Deleted'}]});
+        WP.post('package_delete',{package_id:existing.pid,log:{title:existing.title,changes:[{field:'Package',before:existing.title,after:'Deleted'}]}}).then(()=>{
           returnToList('Package deleted');
         },e=>notice(e.message));
       }}
