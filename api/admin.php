@@ -100,7 +100,7 @@ function booking_rows(string $where = '1=1', array $params = []): array
                 UNIX_TIMESTAMP(s.created_at) * 1000     AS created_ms,
                 UNIX_TIMESTAMP(s.payment_due_at) * 1000 AS due_ms,
                 (s.status = 'pending' AND s.payment_due_at < NOW()) AS is_expired,
-                d.package_id, u.phone
+                s.departure_id, d.package_id, u.phone
            FROM v_booking_summary s
            JOIN departures d ON d.departure_id = s.departure_id
            JOIN users u      ON u.user_id = s.user_id
