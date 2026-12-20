@@ -1,0 +1,91 @@
+
+/* Consistent spacing and type across the admin workspace. */
+body{font-size:13px}
+body *{font-size:13px!important}
+body :is(h1,h2,h3,.h1){font-size:17px!important}
+body :is(h1,h2,h3,.h1){line-height:1.25}
+body .main :is(.settings-page-head,.booking-page-head,.activity-page-head,.p-head,.passenger-filters) h1{font-size:20px!important;font-weight:700;letter-spacing:normal;line-height:1.25}
+.main .page,.pax-layout{padding:10px}
+.main .panel.fit{margin:10px;height:calc(100vh - 78px);min-height:0}
+.main .panel,.main .card,.main .earn,.main .manifest{padding:10px}
+.main .manifest{padding:10px 0 0}
+.main .dash-grid,.main .dash-left,.main .dash-right,.main .dt-grid,.main .detail,.main .pk-grid,.main .pax-layout{gap:10px}
+.main .pax-layout{height:calc(100vh - 58px);min-height:0}
+.main :is(.p-head,.page-head,.toolbar,.filters,.grid-wrap,.ap-list,.bn-sum,.na-sum,.pager,.foot-note){margin:10px 0}
+.main :is(.toolbar,.pk-ctl,.pk-act,.c-title,.c-head,.earn-row,.tl,.na-list li,.pk-meta,.dt-top,.dt-top .acts,.mf-filters,.form,.kv){gap:10px}
+.main :is(.toolbar,.pk-bar){padding-bottom:10px}
+.main :is(.pk-body,.dt-top,.dt-card,.log-card,.mf-foot,.earn-top,.earn-bot,.log-list li){padding:10px}
+.main :is(.dt-card dl,.dt-card .note,.dt-card .fine,.dt-card .open,.pk-seats,.await){margin-top:10px}
+.main :is(.dt-card dl,.mf-list,.dt-grid,.detail){gap:10px}
+.main :is(.pk-seats,.dt-card .fine,.await){padding-top:10px}
+.main .log-list li{margin:0}
+.main .bn{min-height:0}
+.main .earn{min-height:0;padding:0}
+.main .manifest .mf-filters{margin:10px}
+.main .manifest .mf-list{padding:10px}
+.main .manifest .mf-foot{padding:10px}
+.main .dt-card .note{padding:10px}
+.main .pk-prog{margin:10px 0}
+.main .ap-all{padding:10px 0}
+.main .log-card{max-width:none}
+.topbar{padding:0 10px}
+@media(max-width:1200px){
+ .main .pax-layout{height:auto}
+ .main .panel.fit{min-height:560px;height:auto}
+}
+
+
+/* Interior padding for admin panels and headers. */
+.main .panel,.main .card,.main .pk-body,.main .dt-top,
+.main .dt-card,.main .log-card,.main .mf-foot,
+.main .manifest .mf-list,.main .dt-card .note{padding:18px}
+.main .manifest{padding:18px 0 0}
+.main .manifest > :not(.mf-list):not(.mf-foot){margin-left:18px;margin-right:18px}
+.main .manifest .mf-filters{margin:10px 18px}
+.main .manifest .mf-item{padding:18px}
+.main .manifest .mf-item.sel{padding:calc(18px - 1px)}
+.main .earn{padding:0}
+.main .earn-top,.main .earn-bot{padding:18px}
+.main .toolbar,.main .pk-bar,.main .dt-card .fine,.main .pk-seats,
+.main .await{padding-bottom:18px}
+.topbar{height:70px;padding:18px}
+.main .pax-layout{height:calc(100vh - 70px)}
+.main .panel.fit{height:calc(100vh - 90px)}
+@media(max-width:1200px){
+ .main .pax-layout,.main .panel.fit{height:auto}
+}
+
+.admin-filter-tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.admin-filter-tabs .admin-filter-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:36px;height:36px;border:0;border-bottom:2px solid transparent;border-radius:0;padding:0 12px;background:transparent;color:var(--ink);font-weight:600;box-shadow:none;cursor:pointer}
+.admin-filter-tabs .admin-filter-tab:hover{color:var(--green-text)}
+.admin-filter-tabs .admin-filter-tab.active,.admin-filter-tabs .admin-filter-tab:has(input:checked){background:transparent;border-bottom-color:var(--green);color:#33404D;box-shadow:none}
+.admin-filter-tabs .admin-filter-tab:focus-within{outline:2px solid var(--green);outline-offset:2px}
+
+/* Shared compact search fields. */
+.admin-search{position:relative;display:block;height:36px;min-width:0}
+.admin-search > .admin-search-icon{position:absolute;left:12px;top:50%;bottom:auto;transform:translateY(-50%);display:grid;place-items:center;color:var(--muted);pointer-events:none}
+.admin-search > .admin-search-icon .ic{width:16px;height:16px}
+.admin-search > input.input{width:100%;height:36px;border:1px solid var(--line-2);border-radius:999px;background:#fff;padding:0 14px 0 36px;outline:0}
+.admin-search > input.input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(73,85,106,.12)}
+.pk-ctl{flex-wrap:wrap}
+.pk-ctl .admin-search{width:250px;max-width:100%}
+.pk-ctl .select,.pk-ctl .btn,.booking-filters label .select{height:36px}
+.palette > .admin-search{margin:12px 12px 4px}
+
+/* Consistent chevrons on bordered filter dropdowns. */
+.booking-filters .select,.pk-ctl .select,.passenger-filters .select,.dashboard-card-head .select{
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%234a6074' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  padding-right:30px;
+}
+.pk-ctl .field-box{height:36px}
+.pk-ctl .field-box > span{display:none}
+.booking-filters #pkg{padding-right:30px}
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:thin;scrollbar-color:#a8b6c4 transparent}
+}
+*::-webkit-scrollbar{width:5px;height:5px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:#a8b6c4;border-radius:10px}
+*::-webkit-scrollbar-thumb:hover{background:#8799ab}

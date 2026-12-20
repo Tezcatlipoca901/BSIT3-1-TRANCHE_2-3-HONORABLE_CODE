@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · waypointgo.</title>
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-compact.css">
+<link rel="stylesheet" href="../design/admin-settings.css">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <main class="settings-page">
+    <section class="settings-panel">
+      <div class="settings-page-head"><h1>Settings</h1></div>
+      <div class="settings-layout">
+        <nav class="settings-menu" id="settingsMenu" aria-label="Settings sections"></nav>
+        <section class="settings-section">
+          <header class="settings-section-head"><div><h2 id="sectionTitle"></h2><p id="sectionDescription"></p></div></header>
+          <p class="payment-meta" id="paymentMeta" hidden>Last changed by Maria D. on 14 Dec</p>
+          <div class="settings-content" id="settingsContent"></div>
+          <footer class="settings-footer"><span>Every change is recorded in the Activity log.</span><div><button class="btn" id="discardSettings">Discard</button><button class="btn primary" id="saveSettings">Save changes</button></div></footer>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-settings.js"></script>
+</body>
+</html>

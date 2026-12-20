@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Package Editor · waypointgo.</title>
+<link rel="stylesheet" href="../design/admin-shared.css">
+<link rel="stylesheet" href="../design/admin-package-form.css">
+<script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embedded-editor');</script>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main">
+  <header class="topbar" id="topbar"></header>
+  <main class="package-wizard" id="wizard">
+    <header class="wizard-header"><a href="admin-packages.html" class="wizard-return" id="returnLink" aria-label="Back to Tour Packages">←</a><div><h1 id="wizardTitle"></h1><span id="wizardStatus" class="pill"></span></div><span class="wizard-changes" id="changes"></span></header>
+    <div class="wizard-layout">
+      <nav class="wizard-steps" id="steps" aria-label="Package steps"></nav>
+      <div class="wizard-content" id="stepContent"></div>
+    </div>
+    <footer class="wizard-footer"><div><button class="btn" id="back">Back</button><button class="btn" id="save"></button></div><button class="btn primary" id="next"></button></footer>
+  </main>
+  <p class="wizard-sample">Sample data</p>
+</div>
+<script src="../script/admin-shared.js"></script>
+<script src="../script/admin-package-form.js"></script>
+</body>
+</html>
