@@ -68,8 +68,10 @@
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }) + ', ' +
            d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   }
+  // Only bookings that can still be paid: past the deadline the database refuses payment.
   function nextDeadline() {
-    return bookings.filter(function (b) { return b.status === 'pending' && b.balance > 0 && b.due; })
+    var now = Date.now();
+    return bookings.filter(function (b) { return b.status === 'pending' && b.balance > 0 && b.due > now; })
                    .sort(function (a, b) { return a.due - b.due; })[0] || null;
   }
 
@@ -109,6 +111,7 @@
   /* ---------- cards ---------- */
   function statusLine(b) {
     if (b.status === 'pending') return '<p class="card__status card__status--pending" data-due="' + b.due + '">' + ICON.clock + '<span>' + esc(leftText(b.due - Date.now())) + '</span></p>';
+    if (b.status === 'expired') return '<p class="card__status card__status--cancelled">' + ICON.clock + '<span>Payment deadline passed</span></p>';
     if (b.status === 'confirmed') return '<p class="card__status card__status--confirmed">' + ICON.check + '<span>Fully paid</span></p>';
     if (b.status === 'completed') return '<p class="card__status card__status--completed">' + ICON.check + '<span>Trip completed</span></p>';
     return '<p class="card__status card__status--cancelled">' + ICON.clock + '<span>Booking cancelled</span></p>';
@@ -129,13 +132,15 @@
           '<a class="pbtn" href="form.html?nation=' + encodeURIComponent(b.nation) + '">Modify</a>' +
           '<button class="pbtn pbtn--ghost" type="button" data-pax="' + esc(b.ref) + '">Passengers (' + b.passengers.length + '/' + b.travelers + ')</button>' +
           '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel</button></div>' : '') +
+        (b.status === 'expired' ? '<div class="card__btns">' +   // cancelling frees its seats for other travelers
+          '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel booking</button></div>' : '') +
       '</div></article>';
   }
 
   function renderList() {
     var q = query.trim().toLowerCase();
     var list = bookings.filter(function (b) {
-      return (filter === 'all' || b.status === filter) &&
+      return (filter === 'all' || b.status === filter || (filter === 'cancelled' && b.status === 'expired')) &&
              (!q || b.nation.toLowerCase().indexOf(q) > -1 || b.ref.toLowerCase().indexOf(q) > -1);
     });
     $('cards').innerHTML = list.map(cardHTML).join('');
@@ -156,8 +161,14 @@
   function renderAll() { renderDeadline(); renderList(); }
 
   /* ---------- live countdown ---------- */
+  var shown = null;   // the booking in the countdown panel
   function tick() {
     var n = nextDeadline();
+    if ((n && n.ref) !== shown) {                                     // a deadline just passed
+      var now = Date.now();
+      bookings.forEach(function (b) { if (b.status === 'pending' && b.due && b.due <= now) b.status = 'expired'; });
+      shown = n && n.ref; renderAll(); return;
+    }
     if (n) {
       var p = parts(n.due - Date.now());
       ['d', 'h', 'm', 's'].forEach(function (k) {

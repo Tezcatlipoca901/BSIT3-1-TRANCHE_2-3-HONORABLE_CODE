@@ -153,7 +153,7 @@ button { font: inherit; }
 .card__status--completed, .card__status--cancelled { color: #596074; }
 .card__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 12px; }
 .card__btns .pbtn { width: 120px; height: 40px; }
-.card.is-cancelled { opacity: .78; }
+.card.is-cancelled, .card.is-expired { opacity: .78; }
 .card.is-cancelled .card__total { text-decoration: line-through; text-decoration-thickness: 2px; }
 
 .nomatch { padding: 40px 0; text-align: center; color: #d6daea; font-size: 14px; }

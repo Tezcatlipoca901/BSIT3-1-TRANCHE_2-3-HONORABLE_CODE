@@ -427,11 +427,13 @@ BEGIN
 END$$
 
 -- "Pay Balance": marks the invoice paid and confirms the booking.
+-- Refused once the payment deadline (invoices.payment_due_at) has passed: the booking has expired.
 --   CALL sp_pay_invoice(1);
 CREATE PROCEDURE sp_pay_invoice(IN p_booking_id INT UNSIGNED)
 BEGIN
   DECLARE v_status VARCHAR(10);
   DECLARE v_paid   VARCHAR(10);
+  DECLARE v_due    DATETIME;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -441,7 +443,7 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT b.status, i.payment_status INTO v_status, v_paid
+  SELECT b.status, i.payment_status, i.payment_due_at INTO v_status, v_paid, v_due
     FROM bookings b JOIN invoices i ON i.booking_id = b.booking_id
    WHERE b.booking_id = p_booking_id
    FOR UPDATE;
@@ -454,6 +456,9 @@ BEGIN
   END IF;
   IF v_paid = 'paid' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This invoice is already paid.';
+  END IF;
+  IF v_due < NOW() THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The payment deadline for this booking has passed, so it can no longer be paid. Please make a new booking.';
   END IF;
 
   UPDATE invoices SET payment_status = 'paid' WHERE booking_id = p_booking_id;

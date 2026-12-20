@@ -57,6 +57,9 @@ switch (action()) {
                 $status = 'completed';                         // display only: trip is over
             }
             $unpaid = $r['payment_status'] === 'unpaid' && $r['status'] === 'pending';
+            if ($unpaid && (int)$r['due_ms'] < time() * 1000) {
+                $status = 'expired';                           // display only: payment deadline passed
+            }
             $out[] = [
                 'booking_id'     => (int)$r['booking_id'],
                 'ref'            => $r['invoice_ref'],
