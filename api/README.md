@@ -1,40 +1,58 @@
 # WaypointGO API (PHP + MySQL)
 
 The pages in `template/` talk to the `waypointgo` database through these PHP files.
+**Setup and demo logins are in the main [README](../README.md).**
 
-## Setup (Laragon)
+## Database settings
 
-1. Start Laragon (**Start All**).
-2. Import the database (this drops and rebuilds `waypointgo`):
-   ```
-   mysql -uroot -p < database/waypointgo.sql
-   ```
-3. Copy `api/config.sample.php` to `api/config.local.php` and put your MySQL root password in `db_pass`.
-   `config.local.php` is in `.gitignore`, so your password is never pushed.
-4. Open the site through Laragon, **not** by double-clicking the HTML file:
-   - Customer side: http://localhost/BSIT3-1-TRANCHE_2-3-HONORABLE_CODE/template/home.html
-   - Admin side: http://localhost/BSIT3-1-TRANCHE_2-3-HONORABLE_CODE/template/admin-login.html
-
-Demo accounts (from the seed data): `customer@waypointgo.test` / `Client@123` and `admin@waypointgo.test` / `Director@123`.
+`_bootstrap.php` reads `api/config.local.php` if it exists, otherwise `api/config.sample.php`
+(127.0.0.1:3306, database `waypointgo`, user `root`, empty password = Laragon's default).
+To use a password, copy the sample to `config.local.php` and edit it; that file is in `.gitignore`.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `_bootstrap.php` | Database connection (PDO, prepared statements), session, JSON helpers |
-| `auth.php` | Customer register / login / logout / current user |
-| `catalog.php` | Packages, departure dates and seats left (public) |
-| `bookings.php` | Signed-in customer: create booking, My Bookings, pay, cancel, passenger records |
-| `inquiries.php` | "Ask a Question" form |
-| `admin.php` | Admin login, dashboard KPIs, booking queue, departures CRUD, passengers |
+| `_bootstrap.php` | Database connection (PDO, prepared statements), session, CSRF token, sign-in throttling, JSON helpers |
+| `auth.php` | Customer `register`, `login`, `logout`, `me`, `csrf` |
+| `catalog.php` | Public: `departures` (packages, dates, seats left) and `package` (one nation page's content) |
+| `bookings.php` | Signed-in customer: `create`, `mine` (My Bookings), `pay`, `cancel`, `passengers` |
+| `inquiries.php` | `create`: the "Ask a Question" form on the home page |
+| `admin.php` | Admin: `login`, `logout`, `me`, `bookings`, `booking_confirm`, `booking_cancel`, `packages`, `package_save`, `package_status`, `package_delete`, `passengers`, `passenger_save`, `passenger_delete`, `account_save`, `activity`, `log` |
 
 Every answer is JSON: `{ "ok": true, ... }` or `{ "ok": false, "error": "message" }`.
-Booking, payment and cancel go through the stored procedures in `database/waypointgo.sql`, so
-seat limits and the passenger limit are enforced by the database.
+Every POST needs the `X-CSRF-Token` header; `script/api.js` adds it for you (use `WPGApi.get` / `WPGApi.post`).
 
-## Notes
+## Rules the database enforces
 
-- Passwords are stored with `password_hash()`; card number, expiry, CVC and PayPal number are never sent or stored.
-- The register form's "Username" is saved as `users.full_name` (the ERD has no username column).
-- The admin activity log has no table in the ERD, so it is kept in the browser tab only.
-- Social sign-in (Google / Facebook / Apple) and "Forgot password" are not built yet.
+- Booking, payment and cancel go through stored procedures in `database/waypointgo.sql`, so seat limits
+  and the passenger limit (`trg_passengers_limit`) cannot be bypassed.
+- A booking must be paid within 3 days, or by the day before departure if that is sooner
+  (`invoices.payment_due_at`). After that it shows as **expired** and `sp_pay_invoice` refuses payment.
+- A package or departure that has bookings cannot be deleted (make it inactive instead).
+
+## Admin Activity Log
+
+Every admin action that changes something, plus sign-ins, sign-outs and failed sign-ins, writes one row
+to `activity_logs` in the same request. The admin and time come from the server session; a page can only
+add a description (`log: { title, detail, changes }`).
+
+## Images
+
+Image paths in the database are relative to the project root (e.g. `assets/liyue/spot-1.jpg`).
+Photos uploaded in the admin package editor are saved to `assets/uploads/`, which is in `.gitignore`,
+so they stay on the computer that uploaded them.
+
+## Database changes
+
+`database/waypointgo.sql` always has the full, current database. Each later change also gets a file in
+`database/migrations/` so teammates can update without losing their data (see the main README).
+If you change the database, update `waypointgo.sql` **and** add the next numbered migration.
+
+## Not built yet
+
+- "Forgot password" and social sign-in (Google / Facebook / Apple).
+- Changing an existing booking ("Modify" opens a new booking form).
+- An admin page for the "Ask a Question" messages (they are saved in `inquiries`).
+- Booking rules and payment settings on the admin Settings page are kept in the browser only.
+- Card number, expiry, CVC and PayPal number are never sent or stored (payment is simulated).
