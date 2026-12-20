@@ -4,8 +4,8 @@
       POST admin.php?action=logout
       GET  admin.php?action=me
       GET  admin.php?action=bookings           every booking (search/filter happens in the page)
-      POST admin.php?action=booking_confirm    { booking_id }   marks the invoice paid
-      POST admin.php?action=booking_cancel     { booking_id }
+      POST admin.php?action=booking_confirm    { booking_id }   marks the invoice paid (also a late payment, if seats are free)
+      POST admin.php?action=booking_cancel     { booking_id, reason? }   not once the trip has ended
       GET  admin.php?action=packages           packages with departures, itinerary, places and delicacies
       POST admin.php?action=package_save       { package_id?, nation, subtitle, description, days, nights, price,
                                                  active, cover, hotel{name,image,caption},
@@ -23,7 +23,10 @@
     signed-in admin and the server time. A request may add  log: { title?, detail?, changes? }  to describe
     the change for the Before/After view; the category, action and target are always set here.
 
-    "expired" is not stored: it is a pending booking whose payment deadline has passed.   */
+    "expired" is not stored: it is a pending booking whose payment deadline has passed. It no longer holds seats.   */
+
+/* Bookings that hold seats: confirmed, or pending and still before the payment deadline (b = bookings, i = invoices). */
+const HOLDS_SEATS = "(b.status = 'confirmed' OR (b.status = 'pending' AND i.payment_due_at >= NOW()))";
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -156,8 +159,9 @@ function package_rows(): array
     }
     foreach (q("SELECT d.departure_id, d.package_id, d.departure_date, d.return_date, d.total_seats,
                        COUNT(b.booking_id) AS n_bookings,
-                       COALESCE(SUM(CASE WHEN b.status <> 'cancelled' THEN b.num_travelers END), 0) AS booked
+                       COALESCE(SUM(CASE WHEN " . HOLDS_SEATS . " THEN b.num_travelers END), 0) AS booked
                   FROM departures d LEFT JOIN bookings b ON b.departure_id = d.departure_id
+                  LEFT JOIN invoices i ON i.booking_id = b.booking_id
                  GROUP BY d.departure_id
                 HAVING d.departure_date >= CURDATE() OR n_bookings > 0
                  ORDER BY d.departure_date") as $d) {
@@ -247,7 +251,7 @@ switch ($act) {
         $in = body();
         $id = int_in($in, 'booking_id');
         try {
-            q('CALL sp_pay_invoice(?)', [$id])->closeCursor();
+            q('CALL sp_pay_invoice(?, 1)', [$id])->closeCursor();   // 1 = staff: Pay at Agency and late payments allowed
         } catch (PDOException $e) {
             db_error($e);
         }
@@ -259,6 +263,11 @@ switch ($act) {
         $in = body();
         $id = int_in($in, 'booking_id');
         $reason = clip($in['reason'] ?? '', 200);
+        $ended = q('SELECT d.return_date < CURDATE() FROM bookings b JOIN departures d ON d.departure_id = b.departure_id
+                     WHERE b.booking_id = ?', [$id])->fetchColumn();
+        if ($ended) {
+            fail('This trip has already ended, so the booking can no longer be cancelled.', 409);
+        }
         $n = q("UPDATE bookings SET status = 'cancelled' WHERE booking_id = ? AND status IN ('pending','confirmed')", [$id])->rowCount();
         if (!$n) {
             fail('Booking not found or it can no longer be cancelled.', 409);
@@ -337,8 +346,8 @@ switch ($act) {
             $existing = [];
             foreach (q('SELECT d.departure_id, d.departure_date,
                                (SELECT COUNT(*) FROM bookings b WHERE b.departure_id = d.departure_id) AS n_bookings,
-                               (SELECT COALESCE(SUM(b.num_travelers),0) FROM bookings b
-                                 WHERE b.departure_id = d.departure_id AND b.status <> \'cancelled\') AS booked
+                               (SELECT COALESCE(SUM(b.num_travelers),0) FROM bookings b JOIN invoices i ON i.booking_id = b.booking_id
+                                 WHERE b.departure_id = d.departure_id AND ' . HOLDS_SEATS . ') AS booked
                           FROM departures d WHERE d.package_id = ?', [$pkgId]) as $r) {
                 $existing[(int)$r['departure_id']] = $r;
             }

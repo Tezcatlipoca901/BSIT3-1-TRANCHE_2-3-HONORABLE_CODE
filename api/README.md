@@ -27,8 +27,14 @@ Every POST needs the `X-CSRF-Token` header; `script/api.js` adds it for you (use
 
 - Booking, payment and cancel go through stored procedures in `database/waypointgo.sql`, so seat limits
   and the passenger limit (`trg_passengers_limit`) cannot be bypassed.
-- A booking must be paid within 3 days, or by the day before departure if that is sooner
-  (`invoices.payment_due_at`). After that it shows as **expired** and `sp_pay_invoice` refuses payment.
+- A booking must be paid within 3 days, or by 23:59 the day before departure if that is sooner
+  (`invoices.payment_due_at`). After that it shows as **expired**, its seats go back on sale, and the
+  customer can no longer pay it.
+- Seats are held by confirmed bookings and by pending bookings that are still before their deadline.
+- `sp_pay_invoice(booking_id, by_staff)`: customers (`0`) cannot pay **Pay at Agency** bookings online, since staff
+  confirm those. Staff (`1`) can also confirm a late payment before departure, if its seats are still free.
+- Customers can cancel only before the departure date (`sp_cancel_booking`). Admins cannot cancel a trip that
+  has already ended.
 - A package or departure that has bookings cannot be deleted (make it inactive instead).
 
 ## Admin Activity Log

@@ -34,7 +34,8 @@
           return {
             id: b.booking_id, ref: b.ref, nation: b.nation, travelers: b.travelers, passengers: b.passengers,
             dates: longDate(b.departure_date) + ' - ' + longDate(b.return_date),
-            total: b.total, balance: b.balance, due: b.due, status: b.status
+            total: b.total, balance: b.balance, due: b.due, status: b.status,
+            method: b.method, canPay: !!b.can_pay, canCancel: !!b.can_cancel
           };
         });
         renderAll();
@@ -102,7 +103,8 @@
           '<div class="dl-box"><b data-t="s">00</b><span>Secs</span></div>' +
         '</div></div>' +
       '<div class="dl-actions">' +
-        '<button class="pbtn" type="button" data-pay="' + esc(n.ref) + '">Pay Balance</button>' +
+        (n.canPay ? '<button class="pbtn" type="button" data-pay="' + esc(n.ref) + '">Pay Balance</button>'
+                  : '<p class="dl-sub">Pay at the WaypointGO office before the deadline. Our staff will confirm your booking there.</p>') +
         '<button class="pbtn pbtn--ghost" type="button" data-view-deadlines>View Deadlines</button>' +
       '</div>';
     tick();
@@ -131,8 +133,8 @@
         (open ? '<div class="card__btns">' +
           '<a class="pbtn" href="form.html?nation=' + encodeURIComponent(b.nation) + '">Modify</a>' +
           '<button class="pbtn pbtn--ghost" type="button" data-pax="' + esc(b.ref) + '">Passengers (' + b.passengers.length + '/' + b.travelers + ')</button>' +
-          '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel</button></div>' : '') +
-        (b.status === 'expired' ? '<div class="card__btns">' +   // cancelling frees its seats for other travelers
+          (b.canCancel ? '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel</button>' : '') + '</div>' : '') +
+        (b.status === 'expired' && b.canCancel ? '<div class="card__btns">' +   // cancelling frees its seats for other travelers
           '<button class="pbtn pbtn--danger" type="button" data-cancel="' + esc(b.ref) + '">Cancel booking</button></div>' : '') +
       '</div></article>';
   }
