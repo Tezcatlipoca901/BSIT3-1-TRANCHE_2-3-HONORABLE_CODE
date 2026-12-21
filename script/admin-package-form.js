@@ -8,8 +8,9 @@ function start(){
   const existing=id?WP.pkgById(id):null;
   const listUrl='admin-packages.html';
   if(id&&!existing){location.replace(listUrl);return;}
-  const names=['Basics','Itinerary','Places to Explore','Local Delicacies','Gallery','Price and Departures','Review and Publish'];
-  const GALLERY=4, PRICE=5, REVIEW=6;   // step numbers
+  // Price and Departures comes right after Basics: the number of days it sets is what the Itinerary step needs.
+  const names=['Basics','Price and Departures','Itinerary','Places to Explore','Local Delicacies','Gallery','Review and Publish'];
+  const BASICS=0, PRICE=1, ITINERARY=2, PLACES=3, DELICACIES=4, GALLERY=5, REVIEW=6;   // step numbers
   const GALLERY_MAX=6;                  // same limit as api/admin.php
   const inclusions=['Regional transport','Stays','Selected meals','Attraction passes'];
   const clone=x=>JSON.parse(JSON.stringify(x));
@@ -62,22 +63,22 @@ function start(){
   const statusLabel=()=>({draft:'Draft',active:'Active',inactive:'Inactive',archived:'Archived'}[status()]||'Draft');
   function problems(s){
     const e=[];
-    if(s===0){
+    if(s===BASICS){
       if(!textOk(data.nation)||!textOk(data.subtitle))e.push('Add a nation and subtitle.');
       if(!textOk(data.description))e.push('Add a short description.');
       if(!photoOk(data.cover))e.push('Add a cover image and its description.');
       if(data.hotel.photo.src&&!textOk(data.hotel.photo.alt))e.push('Add a description for the hotel photo.');
       if(data.included.includes('Stays')&&(!textOk(data.hotel.name)||!photoOk(data.hotel.photo)||!textOk(data.hotel.caption)))e.push('Complete the hotel name, photo, image description and caption.');
     }
-    if(s===1){
+    if(s===ITINERARY){
       if(data.itinerary.length!==+data.days||!+data.days)e.push('Itinerary: '+data.itinerary.length+' of '+(data.days||'the required')+' days.');
       if(data.itinerary.some((d,i)=>!textOk(d.title)||!textOk(d.description)||d.description.length>1000||(!d.noOvernight&&!textOk(d.hotel))||(d.noOvernight&&i!==data.itinerary.length-1)))e.push('Complete each day’s title, description and overnight stay.');
     }
-    if(s===2||s===3){
-      const a=s===2?data.places:data.delicacies, label=s===2?'places':'delicacies';
+    if(s===PLACES||s===DELICACIES){
+      const a=s===PLACES?data.places:data.delicacies, label=s===PLACES?'places':'delicacies';
       if(a.length<3||a.length>4)e.push('Add 3 to 4 '+label+'.');
-      if(a.some(x=>!textOk(x.name)||(s===2&&!textOk(x.description))||(x.description||'').length>300||!photoOk(x.photo)))
-        e.push(s===2?'Complete each item’s name, description, photo and image description.':'Complete each item’s name, photo and image description.');
+      if(a.some(x=>!textOk(x.name)||(s===PLACES&&!textOk(x.description))||(x.description||'').length>300||!photoOk(x.photo)))
+        e.push(s===PLACES?'Complete each item’s name, description, photo and image description.':'Complete each item’s name, photo and image description.');
     }
     if(s===GALLERY){
       if(data.gallery.length>GALLERY_MAX)e.push('A gallery can have up to '+GALLERY_MAX+' photos.');
@@ -268,7 +269,7 @@ function start(){
   }
   function draw(reset=true){
     const content=$('#stepContent'), scroll=content.scrollTop;
-    content.innerHTML=[basics,itinerary,()=>collection('places'),()=>collection('delicacies'),gallery,priceStep,review][step]();
+    content.innerHTML=[basics,priceStep,itinerary,()=>collection('places'),()=>collection('delicacies'),gallery,review][step]();
     content.scrollTop=reset?0:scroll;drawNav();
   }
   function go(i){
@@ -306,7 +307,7 @@ function start(){
   function persist(mode){
     if(saving)return;
     if(pendingImages){notice('Please wait for the images to finish loading.');return;}
-    if(!textOk(data.nation)||!textOk(data.subtitle)){attempted.add(0);go(0);notice('Enter a nation and subtitle first.');return;}
+    if(!textOk(data.nation)||!textOk(data.subtitle)){attempted.add(BASICS);go(BASICS);notice('Enter a nation and subtitle first.');return;}
     const full=mode==='publish'||(mode==='edit'&&status()!=='draft'&&status()!=='archived');
     if(full&&!allComplete()){
       for(let i=0;i<REVIEW;i++)attempted.add(i);
