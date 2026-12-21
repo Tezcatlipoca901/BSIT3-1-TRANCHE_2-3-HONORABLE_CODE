@@ -342,8 +342,10 @@
 
   // The server session is the real source of truth: sync with it once per page load.
   var currentUser = null;
+  var shownUserId = null;   // who this page was drawn for (null = guest)
   var ready = WPGApi.get('auth.php?action=me').then(function (res) {
     currentUser = res.user;
+    shownUserId = currentUser ? currentUser.user_id : null;
     if (currentUser) setLoggedIn(); else clearLoggedIn();
     setSignedIn(!!currentUser);
     return currentUser;
@@ -353,11 +355,32 @@
     setSignedIn(false);
     return null;
   });
-  window.addEventListener('pageshow', function () { setSignedIn(isLoggedIn()); });   // Back / Forward button
+  /* Back / Forward button. The browser can show a saved copy of the page without running its scripts again,
+     so after a sign out, Back would still show the old bookings. Ask the server who is signed in now and
+     reload the page if that changed. Pages with <body data-protected> stay hidden until the check is done. */
+  window.addEventListener('pageshow', function (e) {
+    setSignedIn(isLoggedIn());
+    if (!e.persisted) return;
+    var root = document.documentElement, guard = document.body && document.body.hasAttribute('data-protected');
+    if (guard) root.style.visibility = 'hidden';
+    WPGApi.get('auth.php?action=me').then(function (res) { return res.user ? res.user.user_id : null; },
+                                          function () { return null; })
+      .then(function (id) {
+        if (id !== shownUserId) { window.location.reload(); return; }
+        root.style.visibility = '';
+      });
+  });
 
   /* ---------- triggers ---------- */
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
+    var out = e.target.closest('[data-signout]');   // Sign Out button: end the session, then go home
+    if (out) {
+      e.preventDefault();
+      out.disabled = true;
+      signOut().then(function () { window.location.replace('home.html'); });
+      return;
+    }
     var opener = e.target.closest('[data-login-open]');
     if (opener) {
       e.preventDefault();
