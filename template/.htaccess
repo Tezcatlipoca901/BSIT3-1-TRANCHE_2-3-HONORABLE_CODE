@@ -5,3 +5,21 @@
     Header set Cache-Control "no-store, must-revalidate"
   </FilesMatch>
 </IfModule>
+
+# Redirect legacy nation HTML files to generic nation.html template
+# This ensures old bookmarks and links continue to work
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  
+  # Redirect individual nation pages to generic template with nation parameter
+  RewriteRule ^mondstadt\.html$ nation.html?nation=Mondstadt [R=301,L,QSA]
+  RewriteRule ^liyue\.html$ nation.html?nation=Liyue [R=301,L,QSA]
+  RewriteRule ^inazuma\.html$ nation.html?nation=Inazuma [R=301,L,QSA]
+  RewriteRule ^sumeru\.html$ nation.html?nation=Sumeru [R=301,L,QSA]
+  RewriteRule ^natlan\.html$ nation.html?nation=Natlan [R=301,L,QSA]
+  RewriteRule ^fontaine\.html$ nation.html?nation=Fontaine [R=301,L,QSA]
+  RewriteRule ^snezhnaya\.html$ nation.html?nation=Snezhnaya [R=301,L,QSA]
+  
+  # Optional: Pretty URLs (uncomment if you want /nations/mondstadt instead of ?nation=Mondstadt)
+  # RewriteRule ^nations/([a-zA-Z]+)$ nation.html?nation=$1 [L,QSA]
+</IfModule>
