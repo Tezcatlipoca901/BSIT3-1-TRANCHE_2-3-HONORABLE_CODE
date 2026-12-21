@@ -69,7 +69,7 @@ switch (action()) {
             'places'      => array_map(fn($s) => $s + ['x' => (float)$s['map_x'] / 100, 'y' => (float)$s['map_y'] / 100],
                                  q('SELECT stop_name AS name, description, image_path AS image, map_x, map_y FROM featured_stops
                                      WHERE package_id = ? ORDER BY display_order, stop_id', [$id])->fetchAll()),
-            'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image FROM delicacies
+            'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image, description_card_path AS card_back FROM delicacies
                                  WHERE package_id = ? ORDER BY delicacy_id', [$id])->fetchAll(),
             // A gallery holds up to 6 photos (GALLERY_MAX in admin.php); only the first 6 are ever shown.
             'gallery'     => q('SELECT image_path AS image, caption FROM gallery_images

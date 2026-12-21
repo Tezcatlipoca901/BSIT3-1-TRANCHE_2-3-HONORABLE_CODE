@@ -188,7 +188,11 @@ function package_rows(): array
     }
     foreach (q('SELECT * FROM delicacies ORDER BY package_id, delicacy_id') as $s) {
         $pkgs[(int)$s['package_id']]['delicacies'][] = [
-            'id' => (int)$s['delicacy_id'], 'name' => $s['dish_name'], 'description' => (string)$s['description'], 'image' => $s['image_path'],
+            'id' => (int)$s['delicacy_id'], 
+            'name' => $s['dish_name'], 
+            'description' => (string)$s['description'], 
+            'image' => $s['image_path'],
+            'card_back' => $s['description_card_path'],
         ];
     }
     foreach (q('SELECT * FROM gallery_images ORDER BY package_id, display_order, gallery_image_id') as $g) {
@@ -257,15 +261,28 @@ function save_items(int $pkgId, array $items, string $table, string $idCol, stri
         $name = mb_substr(trim((string)($it['name'] ?? '')), 0, 100);
         $desc = mb_substr(trim((string)($it['description'] ?? '')), 0, 1000);
         $img  = save_photo((string)($it['image'] ?? ''));
+        
+        // For delicacies, also handle the card_back (description card) image
+        $card_back = null;
+        if ($table === 'delicacies' && isset($it['card_back'])) {
+            $card_back = save_photo((string)$it['card_back']);
+        }
+        
         if ($name === '') continue;
         if ($id && q("SELECT 1 FROM $table WHERE $idCol = ? AND package_id = ?", [$id, $pkgId])->fetchColumn()) {
-            q("UPDATE $table SET $nameCol = ?, description = ?, image_path = ? WHERE $idCol = ?", [$name, $desc, $img, $id]);
+            if ($table === 'delicacies') {
+                q("UPDATE delicacies SET dish_name = ?, description = ?, image_path = ?, description_card_path = ? WHERE delicacy_id = ?", 
+                  [$name, $desc, $img, $card_back, $id]);
+            } else {
+                q("UPDATE $table SET $nameCol = ?, description = ?, image_path = ? WHERE $idCol = ?", [$name, $desc, $img, $id]);
+            }
         } elseif ($table === 'featured_stops') {
             q('INSERT INTO featured_stops (package_id, stop_name, description, image_path, map_x, map_y) VALUES (?, ?, ?, ?, ?, ?)',
               [$pkgId, $name, $desc, $img, $it['x'], $it['y']]);
             $id = (int)db()->lastInsertId();
         } else {
-            q('INSERT INTO delicacies (package_id, dish_name, description, image_path) VALUES (?, ?, ?, ?)', [$pkgId, $name, $desc, $img]);
+            q('INSERT INTO delicacies (package_id, dish_name, description, image_path, description_card_path) VALUES (?, ?, ?, ?, ?)', 
+              [$pkgId, $name, $desc, $img, $card_back]);
             $id = (int)db()->lastInsertId();
         }
         if ($table === 'featured_stops') {
