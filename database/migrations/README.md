@@ -29,6 +29,9 @@ mysql -uroot -p waypointgo < database/migrations/006_gallery_images.sql
 - Creates a new `gallery_images` table to store scenic location photos for each tour package
 - Adds 6 gallery images for each nation (Mondstadt, Liyue, Inazuma, Sumeru, Natlan, Fontaine, Snezhnaya)
 - Removes hardcoded image paths from JavaScript
+- Safe to run again: it only adds the photos that are missing, and fixes the wrong file names that the
+  first version of this file added (21 photos pointed at files that do not exist)
+- A fresh import of `database/waypointgo.sql` already includes this table and its photos
 
 **Benefits:**
 - Admins can add/remove/reorder gallery images through the admin panel (future feature)
