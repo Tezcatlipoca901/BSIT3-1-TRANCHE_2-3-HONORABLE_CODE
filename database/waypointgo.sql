@@ -64,6 +64,7 @@ CREATE TABLE tour_packages (
   duration_nights   TINYINT UNSIGNED NOT NULL,
   is_active         BOOLEAN       NOT NULL DEFAULT TRUE,
   cover_image_path  VARCHAR(255)  NULL,                -- package card picture (admin + home page)
+  map_image_path    VARCHAR(255) NULL,
   hotel_name        VARCHAR(100)  NULL,                -- the "base for the expedition" box on the nation page
   hotel_image_path  VARCHAR(255)  NULL,
   hotel_caption     VARCHAR(150)  NULL,
@@ -194,6 +195,7 @@ CREATE TABLE featured_stops (
   image_path   VARCHAR(255) NOT NULL,
   map_x        DECIMAL(5,2) NOT NULL,
   map_y        DECIMAL(5,2) NOT NULL,
+  display_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
   KEY idx_stops_package (package_id),
   CONSTRAINT fk_stops_package FOREIGN KEY (package_id)
     REFERENCES tour_packages (package_id) ON UPDATE CASCADE ON DELETE CASCADE
@@ -619,6 +621,9 @@ UPDATE tour_packages p
 
 -- Departures: dates and seat counts from SCHEDULE / DEFAULT_SLOTS / DATE_SLOT_OVERRIDES in script/form.js.
 -- ERD rule: return_date = departure_date + the package's nights.
+UPDATE tour_packages SET map_image_path = CONCAT('assets/', LOWER(nation_name), '/map.png')
+WHERE map_image_path IS NULL AND nation_name IN ('Mondstadt','Liyue','Inazuma','Sumeru','Natlan','Fontaine','Snezhnaya');
+
 CREATE TEMPORARY TABLE tmp_departures (
   nation_name     VARCHAR(30),
   departure_date  DATE,

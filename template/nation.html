@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title id="page-title">Nation | WaypointGO</title>
   <link rel="icon" href="../assets/logo-mark.png">
-  <link rel="stylesheet" href="../design/nations.css?v=5">
+  <link rel="stylesheet" href="../design/nations.css?v=maps1">
   <link rel="stylesheet" href="../design/login-modal.css?v=4">
   <style id="dynamic-styles">
     /* Dynamic styles will be injected by JavaScript based on nation */
@@ -60,43 +60,14 @@
   </section>
 
   <!-- ============ MAP / SPOTS ============ -->
-  <section class="spots" id="spots" style="--p1x:0.5; --p1y:0.5; --p2x:0.5; --p2y:0.5; --p3x:0.5; --p3y:0.5;">
-    <input class="spots__radio" type="radio" name="spot-nation" id="spot-r1" checked aria-label="Show spot 1">
-    <input class="spots__radio" type="radio" name="spot-nation" id="spot-r2" aria-label="Show spot 2">
-    <input class="spots__radio" type="radio" name="spot-nation" id="spot-r3" aria-label="Show spot 3">
-    <div class="spots__map" aria-hidden="true">
-      <div class="spots__zoom">
-        <img class="spots__pin spots__pin--1" src="../assets/Waypoint.png" alt="">
-        <img class="spots__pin spots__pin--2" src="../assets/Waypoint.png" alt="">
-        <img class="spots__pin spots__pin--3" src="../assets/Waypoint.png" alt="">
-      </div>
-    </div>
+  <section class="spots spots--dynamic" id="spots" hidden>
+    <div class="spots__map" aria-hidden="true"><div class="spots__zoom"></div></div>
     <div class="spots__stage">
-      <div class="spots__viewport">
-        <div class="spots__track">
-          <article class="spot" id="spot-1">
-            <h2 class="spot__title">Loading...</h2>
-            <p class="spot__region">...</p>
-            <img class="spot__photo" src="" alt="Loading...">
-            <p class="spot__caption">Loading spot details...</p>
-          </article>
-          <article class="spot" id="spot-2">
-            <h2 class="spot__title">Loading...</h2>
-            <p class="spot__region">...</p>
-            <img class="spot__photo" src="" alt="Loading...">
-            <p class="spot__caption">Loading spot details...</p>
-          </article>
-          <article class="spot" id="spot-3">
-            <h2 class="spot__title">Loading...</h2>
-            <p class="spot__region">...</p>
-            <img class="spot__photo" src="" alt="Loading...">
-            <p class="spot__caption">Loading spot details...</p>
-          </article>
-        </div>
+      <div class="spots__viewport"><div class="spots__track" aria-live="polite"></div></div>
+      <div class="spots__nav">
+        <button type="button" class="spot-arrow spot-arrow--prev" aria-label="Previous spot"><img src="../assets/arrow-prev.png" alt=""></button>
+        <button type="button" class="spot-arrow spot-arrow--next" aria-label="Next spot"><img src="../assets/arrow-next.png" alt=""></button>
       </div>
-      <div class="spots__nav spots__nav--1"><span class="spot-arrow spot-arrow--prev is-off"><img src="../assets/arrow-prev.png" alt=""></span><label class="spot-arrow spot-arrow--next" for="spot-r2" aria-label="Next spot"><img src="../assets/arrow-next.png" alt=""></label></div>
-      <div class="spots__nav spots__nav--2"><label class="spot-arrow spot-arrow--prev" for="spot-r1" aria-label="Previous spot"><img src="../assets/arrow-prev.png" alt=""></label><label class="spot-arrow spot-arrow--next" for="spot-r3" aria-label="Next spot"><img src="../assets/arrow-next.png" alt=""></label></div>
-      <div class="spots__nav spots__nav--3"><label class="spot-arrow spot-arrow--prev" for="spot-r2" aria-label="Previous spot"><img src="../assets/arrow-prev.png" alt=""></label><span class="spot-arrow spot-arrow--next is-off"><img src="../assets/arrow-next.png" alt=""></span></div>
     </div>
   </section>
 
@@ -237,6 +208,6 @@
   <script src="../script/api.js"></script>
   <script src="../script/login-modal.js?v=5"></script>
   <script src="../script/nations.js?v=4"></script>
-  <script src="../script/nation-data.js"></script>
+  <script src="../script/nation-data.js?v=maps1"></script>
 </body>
 </html>

@@ -640,6 +640,25 @@ section {
   text-shadow: 0 1px 4px rgba(0, 0, 0, .7);
 }
 
+/* Keep edge waypoints clear of the card, even on narrow or panoramic maps. */
+.spots--dynamic .spots__zoom {
+  left: calc(var(--fx) - var(--px) * var(--mw));
+  top: calc(var(--fy) - var(--py) * var(--mw) * var(--ar));
+  --pin-w: 1.8%;
+}
+.spots--dynamic .spots__map::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background: var(--map-bg) center / cover;
+  filter: blur(20px) brightness(.55);
+}
+.spots[hidden] { display: none; }
+.spots button.spot-arrow { background: transparent; border: 0; padding: 0; }
+.spots__pin.current {
+  opacity: 1;
+  transform: translate(-49%, -94%) scale(var(--pin-scale, 3));
+}
 .spots__nav {
   display: none;
 }
