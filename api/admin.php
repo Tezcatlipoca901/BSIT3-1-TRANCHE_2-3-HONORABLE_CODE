@@ -157,6 +157,8 @@ function package_rows(): array
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
             'active'      => (bool)$p['is_active'],
+            'header'      => $p['header_image_path'],
+            'footer'      => $p['footer_image_path'],
             'map'         => $p['map_image_path'],
             'cover'       => package_images($p)['cover'],
             'hotel'       => package_images($p)['hotel'],
@@ -431,6 +433,12 @@ switch ($act) {
                 $pkgId = (int)$pdo->lastInsertId();
             }
 
+            foreach (['header', 'footer'] as $field) {
+                if (!array_key_exists($field, $in)) continue;
+                $photo = save_photo((string)$in[$field]);
+                if ($photo === '' && $in[$field] !== '') fail('Choose a valid header or footer image.');
+                q("UPDATE tour_packages SET {$field}_image_path = ? WHERE package_id = ?", [$null($photo), $pkgId]);
+            }
             if ($map !== '') q('UPDATE tour_packages SET map_image_path = ? WHERE package_id = ?', [$map, $pkgId]);
 
             // Departures: update the ones kept, add new ones, remove upcoming ones that were taken off the list.

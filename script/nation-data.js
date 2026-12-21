@@ -58,17 +58,6 @@
       heroTitle.textContent = nationName;
     }
 
-    // Set up CSS custom properties for backgrounds with proper capitalization
-    var heroImageName = lower === 'liyue' ? 'Liyue' : lower;
-    var styleEl = document.getElementById('dynamic-styles') || document.querySelector('head style');
-    if (styleEl && builtIn) {
-      var styles = ':root {\n' +
-        '  --hero-bg: url("../assets/' + heroImageName + ' hero section v2.png");\n' +
-        '  --cta-bg: url("../assets/' + heroImageName + ' footer v2.png");\n' +
-        '}';
-      styleEl.textContent = styles;
-    }
-
     // Update menu emblem
     var emblem = document.getElementById('menu-emblem') || document.querySelector('.menu__emblem');
     if (emblem && !builtIn) emblem.src = '../assets/logo-mark.png';
@@ -198,11 +187,9 @@
     // Setup gallery first (before other sections)
     setupGallery(p);
 
-    if (p.cover && !document.getElementById('dynamic-styles')?.textContent.includes('--hero-bg: url(')) {
-      const cover = 'url("' + src(p.cover) + '")';
-      document.documentElement.style.setProperty('--hero-bg', cover);
-      document.documentElement.style.setProperty('--cta-bg', cover);
-    }
+    const background = path => path ? 'url("' + src(path) + '")' : 'none';
+    document.documentElement.style.setProperty('--hero-bg', background(p.header));
+    document.documentElement.style.setProperty('--cta-bg', background(p.footer));
     /* Hero */
     setText('.hero__tag', null, p.tagline);
     setText('.hero__desc', null, p.description);
