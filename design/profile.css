@@ -64,6 +64,14 @@ button { font: inherit; }
 }
 .nav-profile svg { width: 26px; height: 26px; fill: currentColor; }
 .nav-profile[aria-current] { box-shadow: 0 0 0 3px rgba(220, 192, 138, .55), 0 2px 8px rgba(0, 0, 0, .35); }   /* you are here */
+.nav-signout {
+  height: 44px; padding: 0 20px; flex: none; cursor: pointer;
+  background: transparent; color: var(--gold); border: 2px solid #d3bf91; border-radius: 22px;
+  font-family: var(--font-ui); font-weight: 700; font-size: 15px;
+  transition: transform .25s ease, background .25s ease, color .25s ease;
+}
+.nav-signout:hover, .nav-signout:focus-visible { outline: 0; transform: translateY(-2px); background: #d3bf91; color: var(--ink); }
+.nav-signout:disabled { opacity: .6; cursor: default; transform: none; }
 .nav-cta:hover, .nav-cta:focus-visible, .nav-profile:hover, .nav-profile:focus-visible {
   transform: translateY(-2px) scale(1.04); color: var(--navy); outline: 0;
   filter: brightness(1.1) saturate(1.1) drop-shadow(0 0 10px rgba(220, 192, 138, .75));

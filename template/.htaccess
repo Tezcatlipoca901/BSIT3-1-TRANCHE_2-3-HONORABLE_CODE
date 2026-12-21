@@ -1,0 +1,7 @@
+# Pages are not stored by the browser, so after signing out the Back button cannot show an old copy
+# of a signed-in page (My Bookings, admin pages). Needs Apache mod_headers (on in Laragon); skipped if missing.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>

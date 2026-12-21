@@ -159,6 +159,15 @@
 
   /* Every admin page starts here: check the admin session, load the data, then draw the shell. */
   function boot(active) {
+    // Back / Forward can show a saved copy of this page after a sign out: hide it, ask the server, then go on.
+    window.addEventListener('pageshow', e => {
+      if (!e.persisted) return;
+      document.documentElement.style.visibility = 'hidden';
+      me().then(u => {
+        if (!u || u.user_id !== cache.me?.user_id) { location.replace('admin-login.html'); return; }
+        document.documentElement.style.visibility = '';
+      });
+    });
     return me().then(u => {
       if (!u) { location.replace('admin-login.html'); return false; }
       cache.me = u;
