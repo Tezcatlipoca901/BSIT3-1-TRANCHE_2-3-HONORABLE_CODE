@@ -115,7 +115,7 @@
           bookingCount: sum(p.departures, d => d.bookings),
           catalogStatus: p.active ? 'active' : 'inactive', archived: false,
           map: p.map, itinerary: p.itinerary, places: p.places, delicacies: p.delicacies, gallery: p.gallery || [],
-          cover: p.cover, hotel: p.hotel
+          header: p.header, footer: p.footer, cover: p.cover, hotel: p.hotel
         };
       });
     }),

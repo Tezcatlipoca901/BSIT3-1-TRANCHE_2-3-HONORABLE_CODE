@@ -420,7 +420,7 @@ section {
   height: 100vh;
   height: 100svh;
   min-height: 674px;
-  background: var(--hero-bg) center / cover no-repeat;
+  background: #243449 var(--hero-bg) center / cover no-repeat;
 }
 
 .hero__btn {
@@ -1262,7 +1262,7 @@ section {
    ========================================================== */
 .cta {
   height: 572px;
-  background: var(--cta-bg) center / cover no-repeat;
+  background: #243449 var(--cta-bg) center / cover no-repeat;
 }
 
 .cta__inner {

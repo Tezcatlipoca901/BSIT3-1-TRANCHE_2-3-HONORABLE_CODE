@@ -61,6 +61,8 @@ switch (action()) {
             'price'       => (float)$p['price_per_person'],
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
+            'header'      => $p['header_image_path'],
+            'footer'      => $p['footer_image_path'],
             'map'         => $p['map_image_path'],
             'cover'       => package_images($p)['cover'],
             'hotel'       => package_images($p)['hotel'],

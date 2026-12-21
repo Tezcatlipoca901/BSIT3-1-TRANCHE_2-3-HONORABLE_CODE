@@ -64,6 +64,8 @@ CREATE TABLE tour_packages (
   duration_nights   TINYINT UNSIGNED NOT NULL,
   is_active         BOOLEAN       NOT NULL DEFAULT TRUE,
   cover_image_path  VARCHAR(255)  NULL,                -- package card picture (admin + home page)
+  header_image_path VARCHAR(255) NULL,
+  footer_image_path VARCHAR(255) NULL,
   map_image_path    VARCHAR(255) NULL,
   hotel_name        VARCHAR(100)  NULL,                -- the "base for the expedition" box on the nation page
   hotel_image_path  VARCHAR(255)  NULL,
@@ -220,6 +222,7 @@ CREATE TABLE itinerary_days (
 --  delicacies
 -- ---------------------------------------------------------------------
 CREATE TABLE delicacies (
+  description_card_path VARCHAR(255) NULL,
   delicacy_id  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   package_id   INT UNSIGNED NOT NULL,
   dish_name    VARCHAR(100) NOT NULL,
@@ -621,6 +624,11 @@ UPDATE tour_packages p
 
 -- Departures: dates and seat counts from SCHEDULE / DEFAULT_SLOTS / DATE_SLOT_OVERRIDES in script/form.js.
 -- ERD rule: return_date = departure_date + the package's nights.
+UPDATE tour_packages
+SET header_image_path = CONCAT('assets/', IF(package_id = 2, 'Liyue', LOWER(nation_name)), ' hero section v2.png'),
+    footer_image_path = CONCAT('assets/', IF(package_id = 2, 'Liyue', LOWER(nation_name)), ' footer v2.png')
+WHERE (package_id, nation_name) IN ((1,'Mondstadt'),(2,'Liyue'),(3,'Inazuma'),(4,'Sumeru'),(5,'Natlan'),(6,'Fontaine'),(7,'Snezhnaya'));
+
 UPDATE tour_packages SET map_image_path = CONCAT('assets/', LOWER(nation_name), '/map.png')
 WHERE map_image_path IS NULL AND nation_name IN ('Mondstadt','Liyue','Inazuma','Sumeru','Natlan','Fontaine','Snezhnaya');
 

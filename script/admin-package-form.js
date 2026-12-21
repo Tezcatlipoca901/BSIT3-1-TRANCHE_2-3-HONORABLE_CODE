@@ -26,13 +26,13 @@ function start(){
     const photo=(path,alt)=>({src:WP.assetSrc(path),alt:path?alt:'',name:path?path.split('/').pop():''});
     const item=x=>({id:x.id,x:x.x,y:x.y,name:x.name,description:x.description||'',photo:photo(x.image,x.name),card_back:photo(x.card_back||'',x.name+' (description card)')});
     const days=p.itinerary||[], h=p.hotel||{};
-    return {map:photo(p.map,"Destination map"),description:p.description||'',cover:photo(p.cover,'Cover image of '+p.nation),
+    return {header:photo(p.header,"Header"),footer:photo(p.footer,"Footer"),map:photo(p.map,"Destination map"),description:p.description||'',cover:photo(p.cover,'Cover image of '+p.nation),
       included:inclusions.slice(),hotel:{name:h.name||days.map(d=>d.hotel).find(Boolean)||'',photo:photo(h.image,h.name||'Hotel photo'),caption:h.caption||''},
       itinerary:days.map((d,i)=>({title:d.title,description:d.description,hotel:d.hotel||'',noOvernight:!d.hotel&&i===days.length-1})),
       places:(p.places||[]).map(item),delicacies:(p.delicacies||[]).map(item),
       gallery:(p.gallery||[]).map(g=>({id:g.id,caption:g.caption||'',photo:photo(g.image,g.caption||'Gallery photo')}))};
   }
-  const empty={nation:'',title:'',subtitle:'',description:'',cover:blankPhoto(),included:[],
+  const empty={nation:'',title:'',subtitle:'',description:'',cover:blankPhoto(),header:blankPhoto(),footer:blankPhoto(),included:[],
     map:blankPhoto(),hotel:{name:'',photo:blankPhoto(),caption:''},itinerary:[],places:[],delicacies:[],gallery:[],
     days:'',nights:'',price:'',seats:'',departures:[],catalogStatus:'draft',archived:false};
   const data=existing?Object.assign(clone(empty),clone(existing),fromDb(existing)):clone(empty);
@@ -117,7 +117,8 @@ function start(){
   const button=(label,action,attrs='',cls='')=>'<button type="button" class="btn '+cls+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';
   function photoField(label,path){
     const p=get(path)||blankPhoto();
-    if(path==='cover'||path==='hotel.photo'||((path.startsWith('places.')||path.startsWith('delicacies.'))&&(path.endsWith('.photo')||path.endsWith('.card_back')))){
+    const banner=path==='header'||path==='footer';
+    if(banner||path==='cover'||path==='hotel.photo'||((path.startsWith('places.')||path.startsWith('delicacies.'))&&(path.endsWith('.photo')||path.endsWith('.card_back')))){
       return '<div class="wizard-section"><h3>'+esc(label)+'</h3><div class="wizard-cover-picture">'+
         (p.src?'<img alt="" src="'+esc(p.src)+'">':icon('box'))+
         '<div class="wizard-cover-actions">'+
@@ -125,7 +126,7 @@ function start(){
         (p.src?button(icon('trash'),'remove-photo','data-photo="'+esc(path)+'" aria-label="Remove '+esc(label)+'" title="Remove image"'):'')+
         '</div></div><input type="file" accept="image/png,image/jpeg" hidden data-upload="'+esc(path)+'">'+
         '<p class="wizard-hint">'+esc(p.name||'No image selected')+' · JPG or PNG, up to 5 MB.</p>'+
-        field('Short image description for screen readers',path+'.alt',{max:160})+'</div>';
+        (banner?'':field('Short image description for screen readers',path+'.alt',{max:160}))+'</div>';
     }
     return '<div class="wizard-section"><h3>'+esc(label)+'</h3><div class="wizard-image"><span class="wizard-image-preview">'+
       (p.src?'<img alt="" src="'+esc(p.src)+'">':icon('box'))+'</span><span>'+esc(p.name||'No image selected')+'</span>'+
@@ -139,7 +140,9 @@ function start(){
     return '<h2>Basics</h2><p class="wizard-hint">"What is included" is not saved to the database yet (the ERD has no column for it). The hotel here is the "base for the expedition" box on the nation page; overnight stays are set per day in the itinerary.</p><div class="wizard-basics-columns"><div class="wizard-basics-fields"><div class="wizard-field"><label>Nation<input class="select" data-path="nation" list="nation-options" maxlength="30" value="'+esc(data.nation)+'" placeholder="Enter a unique nation"><datalist id="nation-options">'+
       nations.map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist></label></div>'+
       field('Subtitle','subtitle')+field('Description','description',{area:true,max:500})+'</div>'+
-      '<div class="wizard-basics-cover">'+photoField('Cover image','cover')+'</div></div><div class="wizard-section"><h3>What is included</h3><div class="wizard-checks">'+
+      '<div class="wizard-basics-cover">'+photoField('Cover image','cover')+'</div></div>'+
+      '<div class="wizard-basics-columns">'+photoField('Header image (optional)','header')+photoField('Footer image (optional)','footer')+'</div>'+
+      '<div class="wizard-section"><h3>What is included</h3><div class="wizard-checks">'+
       inclusions.map(x=>'<label><input type="checkbox" data-include="'+esc(x)+'"'+(data.included.includes(x)?' checked':'')+'> '+esc(x)+'</label>').join('')+
       '</div></div><div class="wizard-section"><h3>Hotel</h3><div class="wizard-basics-columns">'+
       '<div class="wizard-basics-fields">'+field('Hotel name','hotel.name')+field('Caption','hotel.caption')+'</div>'+
@@ -380,11 +383,11 @@ function start(){
       departures:data.departures.filter(d=>validDate(d.start)).map(d=>({id:d.id||0,start:d.start,seats:+d.seats||0})),
       itinerary:data.itinerary.map(d=>({title:(d.title||'').trim(),description:(d.description||'').trim(),hotel:d.noOvernight?'':(d.hotel||'').trim()})),
       map:imagePath({photo:data.map}),places:data.places.map(p=>({...packItem(p),x:p.x,y:p.y})),delicacies:data.delicacies.map(d=>({...packItem(d),card_back:imagePath({photo:d.card_back})})),
-      cover:imagePath({photo:data.cover}),
+      cover:imagePath({photo:data.cover}),header:imagePath({photo:data.header}),footer:imagePath({photo:data.footer}),
       hotel:{name:(data.hotel.name||'').trim(),caption:(data.hotel.caption||'').trim(),image:imagePath({photo:data.hotel.photo})}};
     if(galleryLoaded)payload.gallery=data.gallery.filter(g=>g.photo.src).map(g=>({id:g.id||0,image:imagePath(g),caption:(g.caption||'').trim()}));
     // The server writes the Activity Log entry; this describes the change for the Before/After view.
-    const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','map','places','delicacies','gallery','days','nights','price','departures','catalogStatus']
+    const changes=existing?['nation','subtitle','description','cover','header','footer','hotel','itinerary','map','places','delicacies','gallery','days','nights','price','departures','catalogStatus']
       .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
     const priceChanged=existing&&+before.price!==+payload.price;
     payload.log={title,changes,detail:priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):
@@ -486,7 +489,7 @@ function start(){
       if(path==='map'&&data.places.length&&!confirm('Replace the map? Pins keep their relative positions. Check them before saving.')){
         pendingImages--;t.value='';return;
       }
-      readImage(file,path==='map'?2560:path.startsWith('gallery.')?1200:800).then(src=>{
+      readImage(file,path==='map'?2560:['header','footer'].includes(path)?1920:path.startsWith('gallery.')?1200:800).then(src=>{
         if(path==='map'){if(editor){resizeMap.disconnect();editor.remove();editor=null;}view=null;}
         const old=get(path);set(path,{src,alt:old.alt||'',name:file.name});
       },err=>notice(err.message)).finally(()=>{pendingImages--;draw(false);});
