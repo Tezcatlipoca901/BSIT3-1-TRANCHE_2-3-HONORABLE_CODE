@@ -8,7 +8,9 @@ function start(){
   const existing=id?WP.pkgById(id):null;
   const listUrl='admin-packages.html';
   if(id&&!existing){location.replace(listUrl);return;}
-  const names=['Basics','Itinerary','Places to Explore','Local Delicacies','Price and Departures','Review and Publish'];
+  const names=['Basics','Itinerary','Places to Explore','Local Delicacies','Gallery','Price and Departures','Review and Publish'];
+  const GALLERY=4, PRICE=5, REVIEW=6;   // step numbers
+  const GALLERY_MAX=12;                 // same limit as api/admin.php
   const inclusions=['Regional transport','Stays','Selected meals','Attraction passes'];
   const clone=x=>JSON.parse(JSON.stringify(x));
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -26,10 +28,11 @@ function start(){
     return {description:p.description||'',cover:photo(p.cover,'Cover image of '+p.nation),
       included:inclusions.slice(),hotel:{name:h.name||days.map(d=>d.hotel).find(Boolean)||'',photo:photo(h.image,h.name||'Hotel photo'),caption:h.caption||''},
       itinerary:days.map((d,i)=>({title:d.title,description:d.description,hotel:d.hotel||'',noOvernight:!d.hotel&&i===days.length-1})),
-      places:(p.places||[]).map(item),delicacies:(p.delicacies||[]).map(item)};
+      places:(p.places||[]).map(item),delicacies:(p.delicacies||[]).map(item),
+      gallery:(p.gallery||[]).map(g=>({id:g.id,caption:g.caption||'',photo:photo(g.image,g.caption||'Gallery photo')}))};
   }
   const empty={nation:'',title:'',subtitle:'',description:'',cover:blankPhoto(),included:[],
-    hotel:{name:'',photo:blankPhoto(),caption:''},itinerary:[],places:[],delicacies:[],
+    hotel:{name:'',photo:blankPhoto(),caption:''},itinerary:[],places:[],delicacies:[],gallery:[],
     days:'',nights:'',price:'',seats:'',departures:[],catalogStatus:'draft',archived:false};
   const data=existing?Object.assign(clone(empty),clone(existing),fromDb(existing)):clone(empty);
   if(existing){
@@ -44,6 +47,9 @@ function start(){
     data.seats=last?last.seats:10;
   }
   const hasBookings=!!existing?.bookingCount;
+  // An old cached admin-shared.js does not load the gallery: then the editor must not save it, or it would
+  // save an empty gallery over the real one. New packages always start with an empty gallery.
+  const galleryLoaded=!existing||Array.isArray(existing.gallery);
   let step=0, attempted=new Set(), leaving=false, nightsManual=false, pendingImages=0;
   const initial=JSON.stringify(data);
   const get=path=>path.split('.').reduce((o,k)=>o?.[k],data);
@@ -73,7 +79,12 @@ function start(){
       if(a.some(x=>!textOk(x.name)||(s===2&&!textOk(x.description))||(x.description||'').length>300||!photoOk(x.photo)))
         e.push(s===2?'Complete each item’s name, description, photo and image description.':'Complete each item’s name, photo and image description.');
     }
-    if(s===4){
+    if(s===GALLERY){
+      if(data.gallery.length>GALLERY_MAX)e.push('A gallery can have up to '+GALLERY_MAX+' photos.');
+      if(data.gallery.some(g=>!g.photo.src))e.push('Every gallery photo needs an image (or remove it).');
+      if(data.gallery.some(g=>(g.caption||'').length>150))e.push('Gallery captions can be up to 150 characters.');
+    }
+    if(s===PRICE){
       if(!Number.isInteger(+data.days)||+data.days<1||!Number.isInteger(+data.nights)||+data.nights<0)e.push('Enter valid days and nights.');
       if(!Number.isFinite(+data.price)||+data.price<=0)e.push('Price must be above 0.');
       if(data.seats===''||!Number.isInteger(+data.seats)||+data.seats<0)e.push('Enter a nonnegative default seat count.');
@@ -91,7 +102,7 @@ function start(){
     if(data.departures.some((x,j)=>j!==i&&x.start===d.start))return 'Already added. Choose a different date.';
     return '';
   }
-  const allComplete=()=>[0,1,2,3,4].every(s=>!problems(s).length);
+  const allComplete=()=>names.slice(0,REVIEW).every((n,s)=>!problems(s).length);
   const field=(label,path,options={})=>{
     const v=get(path)??'', type=options.type||'text', max=options.max;
     const attrs=' data-path="'+esc(path)+'"'+(max?' maxlength="'+max+'"':'')+(options.min!==undefined?' min="'+options.min+'"':'');
@@ -160,6 +171,23 @@ function start(){
       button(icon('plus')+' Add '+singular,'add','data-kind="'+kind+'"'+(a.length>=4?' disabled':''));
   }
   let repeatOpen=false, repeat={start:'',frequency:'week',weekday:'',count:'4'};
+  // Gallery: the photo carousel on the nation page, left to right. Optional; the caption is also the alt text.
+  function gallery(){
+    const a=data.gallery;
+    if(!galleryLoaded)return '<h2>Gallery</h2><p class="wizard-banner">The gallery did not load because this page is using an old copy of its scripts. '+
+      'Press Ctrl+F5 to reload it. Saving now keeps the gallery as it is.</p>';
+    return '<h2>Gallery</h2><p class="wizard-hint">The photo carousel on the nation page, shown left to right. '+a.length+' of '+GALLERY_MAX+
+      ' photos · JPG or PNG, up to 5 MB each. You can pick several photos at once.</p>'+
+      (a.length?'<div class="wizard-gallery">'+a.map((g,i)=>'<article class="wizard-card wizard-gallery-card"><div class="wizard-card-head"><h3>Photo '+(i+1)+'</h3>'+
+        reorderButtons('gallery',i,a.length)+'</div><div class="wizard-cover-picture">'+
+        (g.photo.src?'<img alt="" src="'+esc(g.photo.src)+'">':icon('box'))+'<div class="wizard-cover-actions">'+
+        button(icon('edit'),'photo','data-photo="gallery.'+i+'.photo" aria-label="Replace photo '+(i+1)+'" title="Replace image"')+'</div></div>'+
+        '<input type="file" accept="image/png,image/jpeg" hidden data-upload="gallery.'+i+'.photo">'+
+        field('Caption (also read by screen readers)','gallery.'+i+'.caption',{max:150})+'</article>').join('')+'</div>':
+        '<p class="wizard-banner">No photos yet. The gallery on the nation page stays empty until you add some.</p>')+
+      button(icon('plus')+' Add photos','add','data-kind="gallery"'+(a.length>=GALLERY_MAX?' disabled':''))+
+      '<input type="file" accept="image/png,image/jpeg" multiple hidden data-gallery-add>';
+  }
   function priceStep(){
     const rows=data.departures.map((d,i)=>({d,i})).sort((a,b)=>(a.d.start||'9999').localeCompare(b.d.start||'9999'));
     return '<h2>Price and Departures</h2><div class="wizard-grid three">'+
@@ -198,7 +226,7 @@ function start(){
     return '<div class="wizard-field"><label>'+label+'<input class="input" type="'+type+'" data-repeat="'+key+'" value="'+esc(repeat[key])+'"></label></div>';
   }
   function review(){
-    return '<h2>Review and Publish</h2><div class="wizard-checklist">'+[0,1,2,3,4].map(s=>{
+    return '<h2>Review and Publish</h2><div class="wizard-checklist">'+names.slice(0,REVIEW).map((n,s)=>{
       const errors=problems(s);
       return '<button data-action="step" data-index="'+s+'"><span>'+esc(names[s])+(errors.length?'<small class="wizard-error"> · '+esc(errors[0])+'</small>':'')+'</span>'+
         '<b class="'+(errors.length?'wizard-error':'wizard-ok')+'">'+(errors.length?'✕':'✓')+'</b></button>';
@@ -224,24 +252,24 @@ function start(){
     const before=JSON.parse(initial), n=Object.keys(data).filter(k=>JSON.stringify(data[k])!==JSON.stringify(before[k])).length;
     $('#changes').textContent=n?n+' unsaved change'+(n===1?'':'s'):'';
     $('#steps').innerHTML=names.map((n,i)=>{
-      const bad=attempted.has(i)&&i<5&&problems(i).length, complete=i<5&&!problems(i).length;
+      const bad=attempted.has(i)&&i<REVIEW&&problems(i).length, complete=i<REVIEW&&!problems(i).length;
       return '<button class="wizard-step'+(step===i?' current':'')+'" data-step="'+i+'"'+(step===i?' aria-current="step"':'')+'>'+
         '<span class="step-number">'+(i+1)+'</span><span>'+esc(n)+'</span><span class="step-mark'+(bad?' error':'')+'">'+
         (bad?'✕':step===i?'●':complete?'✓':'')+'</span></button>';
     }).join('');
     $('#save').textContent=existing?'Save changes':'Save draft';
-    $('#save').style.display=step===5?'none':'';
-    $('#next').textContent=step===5?(existing?'Save changes':'Publish'):'Next: '+names[step+1];
+    $('#save').style.display=step===REVIEW?'none':'';
+    $('#next').textContent=step===REVIEW?(existing?'Save changes':'Publish'):'Next: '+names[step+1];
   }
   function draw(reset=true){
     const content=$('#stepContent'), scroll=content.scrollTop;
-    content.innerHTML=[basics,itinerary,()=>collection('places'),()=>collection('delicacies'),priceStep,review][step]();
+    content.innerHTML=[basics,itinerary,()=>collection('places'),()=>collection('delicacies'),gallery,priceStep,review][step]();
     content.scrollTop=reset?0:scroll;drawNav();
   }
   function go(i){
-    if(i<0||i>5)return;
+    if(i<0||i>REVIEW)return;
     attempted.add(step);
-    if(i===5)for(let n=0;n<5;n++)attempted.add(n);
+    if(i===REVIEW)for(let n=0;n<REVIEW;n++)attempted.add(n);
     step=i;draw();
   }
   function notice(message){WP.toast(message);}
@@ -276,8 +304,8 @@ function start(){
     if(!textOk(data.nation)||!textOk(data.subtitle)){attempted.add(0);go(0);notice('Enter a nation and subtitle first.');return;}
     const full=mode==='publish'||(mode==='edit'&&status()!=='draft'&&status()!=='archived');
     if(full&&!allComplete()){
-      for(let i=0;i<5;i++)attempted.add(i);
-      go(5);notice('Complete the marked steps before saving.');return;
+      for(let i=0;i<REVIEW;i++)attempted.add(i);
+      go(REVIEW);notice('Complete the marked steps before saving.');return;
     }
     if(mode==='publish'&&data.catalogStatus==='draft')data.catalogStatus='active';
     if(mode==='draft')data.catalogStatus='draft';
@@ -292,8 +320,9 @@ function start(){
       places:data.places.map(packItem),delicacies:data.delicacies.map(packItem),
       cover:imagePath({photo:data.cover}),
       hotel:{name:(data.hotel.name||'').trim(),caption:(data.hotel.caption||'').trim(),image:imagePath({photo:data.hotel.photo})}};
+    if(galleryLoaded)payload.gallery=data.gallery.filter(g=>g.photo.src).map(g=>({id:g.id||0,image:imagePath(g),caption:(g.caption||'').trim()}));
     // The server writes the Activity Log entry; this describes the change for the Before/After view.
-    const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','places','delicacies','days','nights','price','departures','catalogStatus']
+    const changes=existing?['nation','subtitle','description','cover','hotel','itinerary','places','delicacies','gallery','days','nights','price','departures','catalogStatus']
       .filter(k=>JSON.stringify(before[k])!==JSON.stringify(data[k])).map(k=>({field:k,before:typeof before[k]==='object'?'Previous':String(before[k]??'—'),after:typeof data[k]==='object'?'Updated':String(data[k]??'—')})):[];
     const priceChanged=existing&&+before.price!==+payload.price;
     payload.log={title,changes,detail:priceChanged?'Price '+WP.peso(before.price)+' to '+WP.peso(payload.price):
@@ -345,6 +374,24 @@ function start(){
     }
       repeatOpen=false;draw(false);
   }
+  // Reads a JPG/PNG and shrinks it to at most `max` pixels on its longest side (saved as JPEG).
+  function readImage(file,max){
+    return new Promise((resolve,reject)=>{
+      if(!['image/jpeg','image/png'].includes(file.type)||file.size>5*1024*1024){reject(new Error('Choose a JPG or PNG up to 5 MB.'));return;}
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const img=new Image();
+        img.onload=()=>{
+          const canvas=document.createElement('canvas'), scale=Math.min(1,max/Math.max(img.width,img.height));
+          canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          resolve(canvas.toDataURL('image/jpeg',max>800?.8:.7));
+        };
+        img.onerror=()=>reject(new Error('Unable to read the image.'));img.src=reader.result;
+      };
+      reader.onerror=()=>reject(new Error('Unable to read the image.'));reader.readAsDataURL(file);
+    });
+  }
   function syncInput(e){
     const t=e.target;
     if(t.dataset.path){
@@ -371,20 +418,26 @@ function start(){
     if(t.hasAttribute('data-formatted-price')&&t.value.trim()&&Number.isFinite(+data.price))t.value=Number(data.price).toLocaleString('en-US');
     if(t.dataset.upload){
       const file=t.files[0], path=t.dataset.upload;if(!file)return;
-      if(!['image/jpeg','image/png'].includes(file.type)||file.size>5*1024*1024){notice('Choose a JPG or PNG up to 5 MB.');return;}
       pendingImages++;
-      const reader=new FileReader();
-      reader.onload=()=>{
-        const img=new Image();
-        img.onload=()=>{
-          const canvas=document.createElement('canvas'), scale=Math.min(1,800/Math.max(img.width,img.height));
-          canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
-          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-          const old=get(path);set(path,{src:canvas.toDataURL('image/jpeg',.7),alt:old.alt||'',name:file.name});pendingImages--;draw(false);
-        };
-        img.onerror=()=>{pendingImages--;notice('Unable to read the image.');};img.src=reader.result;
-      };
-      reader.onerror=()=>{pendingImages--;notice('Unable to read the image.');};reader.readAsDataURL(file);return;
+      readImage(file,path.startsWith('gallery.')?1200:800).then(src=>{
+        const old=get(path);set(path,{src,alt:old.alt||'',name:file.name});
+      },err=>notice(err.message)).finally(()=>{pendingImages--;draw(false);});
+      return;
+    }
+    if(t.hasAttribute('data-gallery-add')){   // several photos at once, added in the order picked
+      const room=GALLERY_MAX-data.gallery.length, files=[...t.files].slice(0,Math.max(0,room));
+      if(t.files.length>room)notice('Only '+room+' more photo'+(room===1?'':'s')+' fit (up to '+GALLERY_MAX+').');
+      if(!files.length)return;
+      pendingImages++;
+      Promise.allSettled(files.map(f=>readImage(f,1200))).then(results=>{
+        let bad=0;
+        results.forEach((r,i)=>{
+          if(r.status==='fulfilled')data.gallery.push({id:0,caption:'',photo:{src:r.value,alt:'',name:files[i].name}});else bad++;
+        });
+        if(bad)notice(bad+' file'+(bad===1?' was':'s were')+' skipped: choose JPG or PNG images up to 5 MB.');
+        pendingImages--;draw(false);
+      });
+      return;
     }
     if(t.dataset.dep!==undefined||t.dataset.path==='catalogStatus'||t.dataset.path?.endsWith('.noOvernight'))draw(false);
     else if(t.dataset.path==='price'){
@@ -398,11 +451,12 @@ function start(){
     if(a==='step'){go(i);return;}
     if(a==='photo'){$('[data-upload="'+b.dataset.photo+'"]',content).click();return;}
     if(a==='remove-photo'){set(b.dataset.photo,blankPhoto());draw(false);return;}
+    if(a==='add'&&kind==='gallery'){const input=$('[data-gallery-add]',content);input.value='';input.click();return;}
     if(a==='add'&&['itinerary','places','delicacies'].includes(kind)){
       if(kind!=='itinerary'&&data[kind].length>=4)return;
       data[kind].push(kind==='itinerary'?day():item());draw(false);return;
     }
-    if(['up','down','remove'].includes(a)&&['itinerary','places','delicacies'].includes(kind)){
+    if(['up','down','remove'].includes(a)&&['itinerary','places','delicacies','gallery'].includes(kind)){
       const arr=data[kind];
       if(a==='remove')arr.splice(i,1);
       else {const j=i+(a==='up'?-1:1);if(j>=0&&j<arr.length)[arr[i],arr[j]]=[arr[j],arr[i]];}
@@ -432,7 +486,7 @@ function start(){
   $('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)go(+b.dataset.step);});
   $('#back').onclick=()=>step?go(step-1):leave(listUrl);
   $('#save').onclick=()=>persist(existing?'edit':'draft');
-  $('#next').onclick=()=>step<5?go(step+1):persist(existing?'edit':'publish');
+  $('#next').onclick=()=>step<REVIEW?go(step+1):persist(existing?'edit':'publish');
   document.addEventListener('click',e=>{
     if(e.target.closest('#signOut')&&dirty()){
       e.preventDefault();e.stopImmediatePropagation();
