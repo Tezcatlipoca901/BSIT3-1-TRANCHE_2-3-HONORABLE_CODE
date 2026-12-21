@@ -58,7 +58,7 @@ CREATE TABLE gallery_images (
 
 ## Editing the gallery
 
-Admin side: **Tour Packages > Edit a package > step 5, Gallery**.
+Admin side: **Tour Packages > Edit a package > step 6, Gallery**.
 - **Add photos**: pick one or more JPG/PNG files (up to 5 MB each, 6 photos per package).
   They are saved to `assets/uploads/`.
 - Type a **caption** for each photo (also read by screen readers).
