@@ -439,8 +439,8 @@ function start(){
     }
       repeatOpen=false;draw(false);
   }
-  // Reads a JPG/PNG and shrinks it to at most `max` pixels on its longest side (saved as JPEG).
-  function readImage(file,max){
+  // Reads a JPG/PNG and shrinks it to at most `max` pixels on its longest side.
+  function readImage(file,max,preserveTransparency=false){
     return new Promise((resolve,reject)=>{
       if(!['image/jpeg','image/png'].includes(file.type)&&!(max===2560&&file.type==='image/webp')||file.size>5*1024*1024){reject(new Error(max===2560?'Choose a JPG, PNG or WebP up to 5 MB.':'Choose a JPG or PNG up to 5 MB.'));return;}
       const reader=new FileReader();
@@ -450,6 +450,7 @@ function start(){
           const canvas=document.createElement('canvas'), scale=Math.min(1,max/Math.max(img.width,img.height));
           canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
           canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          if(preserveTransparency&&file.type==='image/png')return resolve(canvas.toDataURL('image/png'));
           let result=canvas.toDataURL('image/jpeg',max===2560?.9:max>800?.8:.7);
           if(max===2560&&result.length>4*1024*1024)result=canvas.toDataURL('image/jpeg',.72);
           resolve(result);
@@ -489,7 +490,7 @@ function start(){
       if(path==='map'&&data.places.length&&!confirm('Replace the map? Pins keep their relative positions. Check them before saving.')){
         pendingImages--;t.value='';return;
       }
-      readImage(file,path==='map'?2560:['header','footer'].includes(path)?1920:path.startsWith('gallery.')?1200:800).then(src=>{
+      readImage(file,path==='map'?2560:['header','footer'].includes(path)?1920:path.startsWith('gallery.')?1200:800,path.startsWith('delicacies.')).then(src=>{
         if(path==='map'){if(editor){resizeMap.disconnect();editor.remove();editor=null;}view=null;}
         const old=get(path);set(path,{src,alt:old.alt||'',name:file.name});
       },err=>notice(err.message)).finally(()=>{pendingImages--;draw(false);});
