@@ -207,3 +207,34 @@ html:not(.is-signed-in) [data-auth="user"] { display: none !important; }
 /* ---- register view (same pop-up, switched by "Register Now" / "Login Now") ---- */
 .login-modal [hidden] { display: none !important; }
 .login-form[data-view="register"] .login-submit { margin-top: 28px; }
+
+.signout-dialog {
+  box-sizing: border-box;
+  width: min(400px, 92vw);
+  margin: auto;
+  padding: 30px;
+  border: 0;
+  border-radius: 20px;
+  background: white;
+  color: #1f2a44;
+  text-align: center;
+  font: 16px/1.5 var(--font-body, "Montserrat", system-ui, sans-serif);
+}
+.signout-dialog::backdrop { background: rgba(24, 24, 24, .72); }
+.signout-dialog h2 { margin: 0; font-size: 24px; }
+.signout-dialog p { margin: 10px 0 24px; }
+.signout-dialog form { display: flex; gap: 12px; flex-wrap: wrap; }
+.signout-dialog button {
+  flex: 1 0 100px;
+  padding: 12px;
+  border: 1px solid #1f2a44;
+  border-radius: 24px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.signout-dialog button[value="confirm"] { background: #1f2a44; color: white; }
+.signout-dialog button:hover { box-shadow: 0 2px 8px #1f2a4433; }
+.signout-dialog button:focus-visible { outline: 3px solid #407cb0; outline-offset: 3px; }
