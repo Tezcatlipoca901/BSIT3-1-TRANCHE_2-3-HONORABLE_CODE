@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WaypointGO | Every journey starts at a waypoint</title>
   <link rel="icon" href="../assets/logo-mark.png">
-  <link rel="stylesheet" href="../design/home.css?v=4">
+  <link rel="stylesheet" href="../design/home.css?v=5">
   <link rel="stylesheet" href="../design/login-modal.css?v=4">
 </head>
 <body>
@@ -25,6 +25,7 @@
       <a class="nav-profile" href="profile.html" data-auth="user" aria-label="Profile (my bookings)" title="My bookings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.2a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2zm0 2.3c-4.1 0-7.8 2.1-7.8 5.2 0 .9.7 1.3 1.5 1.3h12.6c.8 0 1.5-.4 1.5-1.3 0-3.1-3.7-5.2-7.8-5.2z"/></svg>
       </a>
+      <button class="nav-signout" type="button" data-signout data-auth="user">Sign Out</button>
       <label class="paimon-btn" for="menu-main"><img src="../assets/paimon.png" alt="Menu"></label>
       <label class="menu-backdrop" for="menu-main"></label>
       <nav class="menu" aria-label="Page menu">
@@ -35,6 +36,11 @@
           <li><a href="#faqs"><img src="../assets/menu-delicacies.png" alt=""><span>FAQs</span></a></li>
         </ul>
         <a class="menu__cta" href="#nations">Go to Expedition</a>
+        <p class="menu__account">
+          <button type="button" data-login-open data-auth="guest">Sign In</button>
+          <a href="profile.html" data-auth="user">My Bookings</a>
+          <button type="button" data-signout data-auth="user">Sign Out</button>
+        </p>
       </nav>
     </header>
 
