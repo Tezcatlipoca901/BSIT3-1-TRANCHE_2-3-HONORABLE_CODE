@@ -27,8 +27,10 @@ switch (action()) {
 
     case 'mine':
         $rows = q(
-            'SELECT s.*, UNIX_TIMESTAMP(s.payment_due_at) * 1000 AS due_ms
+            'SELECT s.*, UNIX_TIMESTAMP(s.payment_due_at) * 1000 AS due_ms,
+                    p.cover_image_path, p.hotel_image_path
                FROM v_booking_summary s
+               LEFT JOIN tour_packages p ON p.nation_name = s.nation_name
               WHERE s.user_id = ?
               ORDER BY s.departure_date, s.booking_id',
             [$uid]

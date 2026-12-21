@@ -1,14 +1,161 @@
 /* nation-data.js - nation pages only (load after api.js).
    Fills the page with what admins saved in the database: hero text, price and duration, the three
    map spots, the hotel box, the day-by-day itinerary and the local delicacies.
-   The HTML already holds the same content, so if the database cannot be reached the page still works. */
+   
+   This script works with BOTH specific nation HTML files (mondstadt.html, etc.) AND the generic
+   nation.html template by detecting the nation from either:
+   1. URL parameter: nation.html?nation=Mondstadt
+   2. Page title element: <h1 class="hero__title">Mondstadt</h1>
+   3. Query parameter in current page: mondstadt.html?nation=Mondstadt
+*/
 (function () {
   'use strict';
   if (!window.WPGApi) return;
 
-  var title = document.querySelector('.hero__title');
-  if (!title) return;
-  var nation = title.textContent.trim();
+  // Determine which nation we're viewing
+  function detectNation() {
+    // Check URL parameter first (for generic nation.html?nation=Mondstadt)
+    var urlParams = new URLSearchParams(window.location.search);
+    var nationParam = urlParams.get('nation');
+    if (nationParam) return nationParam.trim();
+
+    // Check the page title element
+    var title = document.querySelector('.hero__title');
+    if (title && title.textContent.trim() !== '...') {
+      return title.textContent.trim();
+    }
+
+    // Try to detect from filename (mondstadt.html -> Mondstadt)
+    var filename = window.location.pathname.split('/').pop().replace('.html', '');
+    if (filename && filename !== 'nation' && filename !== 'index') {
+      // Capitalize first letter
+      return filename.charAt(0).toUpperCase() + filename.slice(1);
+    }
+
+    return null;
+  }
+
+  var nation = detectNation();
+  if (!nation) {
+    console.error('Could not determine which nation to load. Use nation.html?nation=NationName or specific nation file.');
+    return;
+  }
+
+  // Set up nation-specific assets and styling
+  function setupNationAssets(nationName) {
+    var lower = nationName.toLowerCase();
+    
+    // Nation-specific map configurations (from original HTML files)
+    var mapConfigs = {
+      'mondstadt': { w: 2287, h: 1286, pin: '1.8%' },
+      'liyue': { w: 2287, h: 1286, pin: '1.8%' },
+      'inazuma': { w: 2287, h: 1286, pin: '1.8%' },
+      'sumeru': { w: 2287, h: 1286, pin: '1.8%' },
+      'natlan': { w: 2287, h: 1286, pin: '1.8%' },
+      'fontaine': { w: 2287, h: 1286, pin: '1.8%' },
+      'snezhnaya': { w: 2287, h: 2286, pin: '1.75%' }
+    };
+    
+    var mapConfig = mapConfigs[lower] || { w: 2287, h: 1286, pin: '1.8%' };
+    
+    // Update page title
+    document.title = nationName + ' | WaypointGO';
+    var pageTitle = document.getElementById('page-title');
+    if (pageTitle) pageTitle.textContent = nationName + ' | WaypointGO';
+
+    // Update hero title if it's still the default
+    var heroTitle = document.querySelector('.hero__title');
+    if (heroTitle && (heroTitle.textContent === '...' || heroTitle.textContent === 'Loading...')) {
+      heroTitle.textContent = nationName;
+    }
+
+    // Set up CSS custom properties for backgrounds with proper capitalization
+    var heroImageName = lower === 'liyue' ? 'Liyue' : lower;
+    var styleEl = document.getElementById('dynamic-styles') || document.querySelector('head style');
+    if (styleEl) {
+      var styles = ':root {\n' +
+        '  --hero-bg: url("../assets/' + heroImageName + ' hero section v2.png");\n' +
+        '  --cta-bg: url("../assets/' + heroImageName + ' footer v2.png");\n' +
+        '  --map-bg: url("../assets/' + lower + '/map.png");\n' +
+        '  --map-w: ' + mapConfig.w + ';\n' +
+        '  --map-h: ' + mapConfig.h + ';\n' +
+        '  --pin-w: ' + mapConfig.pin + ';\n' +
+        '}';
+      styleEl.textContent = styles;
+    }
+
+    // Update menu emblem
+    var emblem = document.getElementById('menu-emblem') || document.querySelector('.menu__emblem');
+    if (emblem) {
+      emblem.src = '../assets/' + lower + '/emblem.png';
+      emblem.onerror = function() { this.src = '../assets/logo-mark.png'; };
+    }
+
+    // Update book now buttons
+    var bookBtns = document.querySelectorAll('#hero-book-btn, #cta-book-btn, .hero__btn, .cta__btn');
+    bookBtns.forEach(function(btn) {
+      btn.href = 'form.html?nation=' + encodeURIComponent(nationName);
+    });
+
+    // Update CTA nation name
+    var ctaNation = document.getElementById('cta-nation') || document.querySelector('.cta__title em');
+    if (ctaNation) ctaNation.textContent = nationName;
+
+    // Update spot radio button names to prevent conflicts
+    var spotRadios = document.querySelectorAll('.spots__radio');
+    spotRadios.forEach(function(radio) {
+      radio.name = 'spot-' + lower;
+    });
+
+    // Set default images for spots (will be replaced by actual data)
+    document.querySelectorAll('.spot__photo').forEach(function(img, i) {
+      if (!img.src || img.src.endsWith('/') || img.src.includes('spot-1.jpg') || img.src.includes('spot-2.jpg') || img.src.includes('spot-3.jpg')) {
+        img.src = '../assets/' + lower + '/spot-' + (i + 1) + '.jpg';
+        img.onerror = function() { 
+          this.style.opacity = '0.3';
+          this.alt = 'Image not available';
+        };
+      }
+    });
+
+    // Set default hotel image
+    var hotelImg = document.getElementById('hotel-image') || document.querySelector('.itinerary__photo img');
+    if (hotelImg && (!hotelImg.src || hotelImg.src.endsWith('/') || hotelImg.src.includes('itinerary.jpg'))) {
+      hotelImg.src = '../assets/' + lower + '/itinerary.jpg';
+      hotelImg.onerror = function() {
+        this.style.opacity = '0.3';
+        this.alt = 'Hotel image not available';
+      };
+    }
+  }
+
+  setupNationAssets(nation);
+
+  // Setup gallery images dynamically from database
+  function setupGallery(packageData) {
+    var galleryTrack = document.getElementById('gallery-track');
+    
+    if (!galleryTrack) return;
+    
+    // Keep the overlay image
+    var overlay = galleryTrack.querySelector('.gallery__overlay');
+    
+    // Get gallery images from API response
+    var images = packageData.gallery || [];
+    
+    // Build gallery HTML
+    var galleryHTML = overlay ? overlay.outerHTML : '<img class="gallery__overlay" src="../assets/image.png" alt="" aria-hidden="true">';
+    
+    // Add gallery photos from database
+    images.forEach(function(item, index) {
+      var path = src(item.image);
+      var alt = item.caption || (packageData.nation + ' scenic view ' + (index + 1));
+      
+      galleryHTML += '<div class="gallery__photo"><img src="' + path + '" alt="' + esc(alt) + '"></div>';
+    });
+    
+    galleryTrack.innerHTML = galleryHTML;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -23,6 +170,9 @@
   WPGApi.get('catalog.php?action=package&nation=' + encodeURIComponent(nation)).then(function (r) {
     var p = r.package;
 
+    // Setup gallery first (before other sections)
+    setupGallery(p);
+
     /* Hero */
     setText('.hero__tag', null, p.tagline);
     setText('.hero__desc', null, p.description);
@@ -30,6 +180,12 @@
     if (price) price.innerHTML = '<span class="peso">₱</span>' + Number(p.price).toLocaleString('en-US') + '<small>per pax</small>';
     var dur = document.querySelector('.trip-meta__dur');
     if (dur) dur.innerHTML = '<img src="../assets/icon-time.png" alt="">' + p.days + ' Days / ' + p.nights + ' Nights';
+
+    /* CTA section - duplicate price/duration */
+    var ctaPrice = document.getElementById('cta-price');
+    if (ctaPrice) ctaPrice.innerHTML = '<span class="peso">₱</span>' + Number(p.price).toLocaleString('en-US') + '<small>per pax</small>';
+    var ctaDur = document.getElementById('cta-duration');
+    if (ctaDur) ctaDur.innerHTML = '<img src="../assets/icon-time.png" alt="">' + p.days + ' Days / ' + p.nights + ' Nights';
 
     /* Map spots: the page layout has three. Stop names are stored as "Name (Region)". */
     var spots = document.querySelector('.spots');
@@ -92,5 +248,9 @@
       });
       list.querySelectorAll(':scope > li').forEach(function (li, i) { if (i >= p.delicacies.length) li.remove(); });
     }
-  }, function () { /* keep the content written in the page */ });
+  }, function (err) { 
+    console.error('Failed to load package data:', err);
+    var heroDesc = document.querySelector('.hero__desc');
+    if (heroDesc) heroDesc.textContent = 'Could not load package details: ' + err.message;
+  });
 })();

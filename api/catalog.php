@@ -16,7 +16,7 @@ switch (action()) {
         $packages = q(
             'SELECT package_id, nation_name AS nation, package_name, tagline, description,
                     price_per_person AS price, duration_days AS days, duration_nights AS nights,
-                    cover_image_path, nation_name
+                    cover_image_path, hotel_image_path, nation_name
                FROM tour_packages
               WHERE is_active = 1
               ORDER BY package_id'
@@ -70,6 +70,8 @@ switch (action()) {
                                      WHERE package_id = ? ORDER BY stop_id', [$id])->fetchAll()),
             'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image FROM delicacies
                                  WHERE package_id = ? ORDER BY delicacy_id', [$id])->fetchAll(),
+            'gallery'     => q('SELECT image_path AS image, caption FROM gallery_images
+                                 WHERE package_id = ? ORDER BY display_order', [$id])->fetchAll(),
         ]]);
 
     default:

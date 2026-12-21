@@ -113,76 +113,10 @@
       </form>
     </div>
 
-    <ul class="nations__track">
-      <li class="nation-card nation-card--1">
-        <a class="nation-card__link" href="mondstadt.html" aria-label="View the Mondstadt expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">3 Days / 2 Nights</p>
-          <h3>Mondstadt</h3>
-          <p class="nation-card__tag">The City of Freedom Expedition</p>
-          <p class="nation-card__desc">Experience the romantic charm of windmills, rolling green hills, and vivid...</p>
-          <p class="nation-card__price"><span>₱</span>12,500<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--2">
-        <a class="nation-card__link" href="liyue.html" aria-label="View the Liyue expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">4 Days / 3 Nights</p>
-          <h3>Liyue</h3>
-          <p class="nation-card__tag">The Harbor of Stone and Commerce</p>
-          <p class="nation-card__desc">A bustling harbor city blending breathtaking mountain ranges, ancient tokens...</p>
-          <p class="nation-card__price"><span>₱</span>15,000<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--3">
-        <a class="nation-card__link" href="inazuma.html" aria-label="View the Inazuma expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">4 Days / 3 Nights</p>
-          <h3>Inazuma</h3>
-          <p class="nation-card__tag">The Realm of Eternal Thunder</p>
-          <p class="nation-card__desc">Discover a culturally rich archipelago featuring striking purple foliage, traditional shrines...</p>
-          <p class="nation-card__price"><span>₱</span>18,000<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--4">
-        <a class="nation-card__link" href="sumeru.html" aria-label="View the Sumeru expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">3 Days / 3 Nights</p>
-          <h3>Sumeru</h3>
-          <p class="nation-card__tag">The City of Wisdom &amp; Rainforest Retreat</p>
-          <p class="nation-card__desc">A dual-environment journey taking you from the majestic halls of learning to the dense...</p>
-          <p class="nation-card__price"><span>₱</span>14,000<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--5">
-        <a class="nation-card__link" href="natlan.html" aria-label="View the Natlan expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">4 Days / 3 Nights</p>
-          <h3>Natlan</h3>
-          <p class="nation-card__tag">The Land of Ash, Hot Springs, and Valor</p>
-          <p class="nation-card__desc">An energetic adventure featuring dramatic volcanic landscapes, thrilling...</p>
-          <p class="nation-card__price"><span>₱</span>16,500<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--6">
-        <a class="nation-card__link" href="fontaine.html" aria-label="View the Fontaine expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">5 Days / 4 Nights</p>
-          <h3>Fontaine</h3>
-          <p class="nation-card__tag">The Capital of Justice, Steam, and Aquanics</p>
-          <p class="nation-card__desc">Step into a picturesque hub of art, fashion, and advanced clockwork engineering...</p>
-          <p class="nation-card__price"><span>₱</span>20,000<small>per pax</small></p>
-        </div>
-      </li>
-      <li class="nation-card nation-card--7">
-        <a class="nation-card__link" href="snezhnaya.html" aria-label="View the Snezhnaya expedition"></a>
-        <div class="nation-card__info">
-          <p class="nation-card__meta"><img src="../assets/icon-time.png" alt="">5 Days / 4 Nights</p>
-          <h3>Snezhnaya</h3>
-          <p class="nation-card__tag">The Eternal White Tundra</p>
-          <p class="nation-card__desc">A majestic winter expedition exploring frosted architectural marvels, grand palaces...</p>
-          <p class="nation-card__price"><span>₱</span>22,000<small>per pax</small></p>
-        </div>
+    <ul class="nations__track" id="cards">
+      <!-- Nation cards will be loaded from the database via JavaScript (home.js) -->
+      <li style="padding: 60px; text-align: center; color: #666; grid-column: 1/-1;">
+        <p>Loading available destinations...</p>
       </li>
     </ul>
 
