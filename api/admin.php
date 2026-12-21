@@ -6,10 +6,11 @@
       GET  admin.php?action=bookings           every booking (search/filter happens in the page)
       POST admin.php?action=booking_confirm    { booking_id }   marks the invoice paid (also a late payment, if seats are free)
       POST admin.php?action=booking_cancel     { booking_id, reason? }   not once the trip has ended
-      GET  admin.php?action=packages           packages with departures, itinerary, places and delicacies
+      GET  admin.php?action=packages           packages with departures, itinerary, places, delicacies and gallery
       POST admin.php?action=package_save       { package_id?, nation, subtitle, description, days, nights, price,
                                                  active, cover, hotel{name,image,caption},
-                                                 departures[], itinerary[], places[], delicacies[] }
+                                                 departures[], itinerary[], places[], delicacies[],
+                                                 gallery[]? {id?, image, caption} in carousel order (left out = unchanged) }
       POST admin.php?action=package_status     { package_id, active }
       POST admin.php?action=package_delete     { package_id }
       GET  admin.php?action=passengers
@@ -29,6 +30,8 @@
 
 /* Bookings that hold seats: confirmed, or pending and still before the payment deadline (b = bookings, i = invoices). */
 const HOLDS_SEATS = "(b.status = 'confirmed' OR (b.status = 'pending' AND i.payment_due_at >= NOW()))";
+/* Most photos one package gallery can hold (the nation page carousel). */
+const GALLERY_MAX = 12;
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -156,7 +159,7 @@ function package_rows(): array
             'active'      => (bool)$p['is_active'],
             'cover'       => package_images($p)['cover'],
             'hotel'       => package_images($p)['hotel'],
-            'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [],
+            'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [], 'gallery' => [],
         ];
     }
     foreach (q("SELECT d.departure_id, d.package_id, d.departure_date, d.return_date, d.total_seats,
@@ -187,6 +190,11 @@ function package_rows(): array
             'id' => (int)$s['delicacy_id'], 'name' => $s['dish_name'], 'description' => (string)$s['description'], 'image' => $s['image_path'],
         ];
     }
+    foreach (q('SELECT * FROM gallery_images ORDER BY package_id, display_order, gallery_image_id') as $g) {
+        $pkgs[(int)$g['package_id']]['gallery'][] = [
+            'id' => (int)$g['gallery_image_id'], 'image' => $g['image_path'], 'caption' => (string)$g['caption'],
+        ];
+    }
     return array_values($pkgs);
 }
 
@@ -194,7 +202,7 @@ function package_rows(): array
    to assets/uploads/ under a random name. Anything else is dropped. */
 function save_photo(string $src): string
 {
-    if (preg_match('#^assets/[A-Za-z0-9 _./-]{1,240}$#', $src) && !str_contains($src, '..')) {
+    if (preg_match('#^assets/[A-Za-z0-9 _./()-]{1,240}$#', $src) && !str_contains($src, '..')) {   // e.g. assets/inazuma/ritou(1).jpg
         return $src;
     }
     if (!preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)$#', $src, $m)) {
@@ -209,6 +217,33 @@ function save_photo(string $src): string
     $name = bin2hex(random_bytes(12)) . ($info[2] === IMAGETYPE_PNG ? '.png' : '.jpg');
     if (file_put_contents($dir . '/' . $name, $bytes) === false) fail('Could not save the photo on the server.', 500);
     return 'assets/uploads/' . $name;
+}
+
+/* Gallery photos (the carousel on the nation page), in the order given: update kept rows by id,
+   add new ones, delete removed ones. A photo without an image is skipped. */
+function save_gallery(int $pkgId, array $items): void
+{
+    $keep  = [];
+    $order = 0;
+    foreach ($items as $it) {
+        if (!is_array($it)) continue;
+        $img = save_photo((string)($it['image'] ?? ''));
+        if ($img === '') continue;
+        $id  = (int)($it['id'] ?? 0);
+        $cap = mb_substr(trim((string)($it['caption'] ?? '')), 0, 150);
+        $order++;
+        if ($id && q('SELECT 1 FROM gallery_images WHERE gallery_image_id = ? AND package_id = ?', [$id, $pkgId])->fetchColumn()) {
+            q('UPDATE gallery_images SET image_path = ?, caption = ?, display_order = ? WHERE gallery_image_id = ?',
+              [$img, $cap === '' ? null : $cap, $order, $id]);
+        } else {
+            q('INSERT INTO gallery_images (package_id, image_path, caption, display_order) VALUES (?, ?, ?, ?)',
+              [$pkgId, $img, $cap === '' ? null : $cap, $order]);
+            $id = (int)db()->lastInsertId();
+        }
+        $keep[] = $id;
+    }
+    $ids = $keep ? implode(',', array_map('intval', $keep)) : '0';
+    q("DELETE FROM gallery_images WHERE package_id = ? AND gallery_image_id NOT IN ($ids)", [$pkgId]);
 }
 
 /* Places (featured_stops) and delicacies: update kept rows by id, add new ones, delete removed ones. */
@@ -299,12 +334,15 @@ switch ($act) {
         $days_in   = is_array($in['itinerary'] ?? null) ? $in['itinerary'] : [];
         $places    = is_array($in['places'] ?? null) ? $in['places'] : [];
         $dishes    = is_array($in['delicacies'] ?? null) ? $in['delicacies'] : [];
+        // Only an editor that sends a gallery changes it (an older, cached editor page leaves it alone).
+        $gallery   = is_array($in['gallery'] ?? null) ? $in['gallery'] : null;
 
         if ($nation === '' || $sub === '')          fail('Enter a nation and subtitle first.');
         if ($days < 1 || $days > 30)                fail('Days must be 1 to 30.');
         if ($nights < 1 || $nights > 30)            fail('Nights must be 1 to 30 (the return date comes after departure).');
         if ($price <= 0)                            fail('Price per person must be more than 0.');
         if (count($deps) > 200 || count($days_in) > 30 || count($places) > 4 || count($dishes) > 4) fail('Too many items.');
+        if ($gallery !== null && count($gallery) > GALLERY_MAX)   fail('A gallery can have up to ' . GALLERY_MAX . ' photos.');
 
         // Check every departure before touching the database.
         $clean = [];
@@ -415,6 +453,7 @@ switch ($act) {
             // Places and delicacies keep their ids so map positions and ratings survive an edit.
             save_items($pkgId, $places, 'featured_stops', 'stop_id', 'stop_name');
             save_items($pkgId, $dishes, 'delicacies', 'delicacy_id', 'dish_name');
+            if ($gallery !== null) save_gallery($pkgId, $gallery);
 
             $pdo->commit();
         } catch (PDOException $e) {

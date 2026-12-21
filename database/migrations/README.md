@@ -34,7 +34,7 @@ mysql -uroot -p waypointgo < database/migrations/006_gallery_images.sql
 - A fresh import of `database/waypointgo.sql` already includes this table and its photos
 
 **Benefits:**
-- Admins can add/remove/reorder gallery images through the admin panel (future feature)
+- Admins add, caption, reorder and remove gallery photos in the package editor (Tour Packages > Edit > Gallery)
 - Gallery images are now stored in the database like other images (spots, delicacies, etc.)
 - No need to edit code to change gallery images
 
@@ -56,10 +56,11 @@ CREATE TABLE gallery_images (
 );
 ```
 
-## Future Admin Features
+## Editing the gallery
 
-After running this migration, you can add admin features to:
-- Add new gallery images
-- Remove gallery images
-- Reorder gallery images (change display_order)
-- Edit captions
+Admin side: **Tour Packages > Edit a package > step 5, Gallery**.
+- **Add photos**: pick one or more JPG/PNG files (up to 5 MB each, 12 photos per package).
+  They are saved to `assets/uploads/`.
+- Type a **caption** for each photo (also read by screen readers).
+- Use the arrows to change the order (left to right on the nation page), the pencil to replace a photo,
+  and the bin to remove it. Nothing changes until you click **Save changes**.

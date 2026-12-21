@@ -71,7 +71,7 @@ switch (action()) {
             'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image FROM delicacies
                                  WHERE package_id = ? ORDER BY delicacy_id', [$id])->fetchAll(),
             'gallery'     => q('SELECT image_path AS image, caption FROM gallery_images
-                                 WHERE package_id = ? ORDER BY display_order', [$id])->fetchAll(),
+                                 WHERE package_id = ? ORDER BY display_order, gallery_image_id', [$id])->fetchAll(),
         ]]);
 
     default:

@@ -18,7 +18,7 @@ To use a password, copy the sample to `config.local.php` and edit it; that file 
 | `catalog.php` | Public: `departures` (packages, dates, seats left) and `package` (one nation page's content) |
 | `bookings.php` | Signed-in customer: `create`, `mine` (My Bookings), `pay`, `cancel`, `passengers` |
 | `inquiries.php` | `create`: the "Ask a Question" form on the home page |
-| `admin.php` | Admin: `login`, `logout`, `me`, `bookings`, `booking_confirm`, `booking_cancel`, `packages`, `package_save`, `package_status`, `package_delete`, `passengers`, `passenger_save`, `passenger_delete`, `account_save`, `activity`, `log` |
+| `admin.php` | Admin: `login`, `logout`, `me`, `bookings`, `booking_confirm`, `booking_cancel`, `packages`, `package_save` (also the gallery), `package_status`, `package_delete`, `passengers`, `passenger_save`, `passenger_delete`, `account_save`, `activity`, `log` |
 
 Every answer is JSON: `{ "ok": true, ... }` or `{ "ok": false, "error": "message" }`.
 Every POST needs the `X-CSRF-Token` header; `script/api.js` adds it for you (use `WPGApi.get` / `WPGApi.post`).
