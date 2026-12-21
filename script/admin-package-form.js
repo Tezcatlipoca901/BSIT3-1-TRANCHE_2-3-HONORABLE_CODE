@@ -18,13 +18,13 @@ function start(){
   const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const blankPhoto=()=>({src:'',alt:'',name:''});
   const day=()=>({title:'',description:'',hotel:'',noOvernight:false});
-  const item=()=>({name:'',description:'',photo:blankPhoto()});
+  const item=()=>({name:'',description:'',photo:blankPhoto(),card_back:blankPhoto()});
   const places={Mondstadt:1,Liyue:1,Inazuma:1,Sumeru:1,Natlan:1,Fontaine:1,Snezhnaya:1};
   // Turn a package from the database into the editor's shape. "What is included" has no column in the ERD,
   // so it always shows the four inclusions every expedition has and is not saved.
   function fromDb(p){
     const photo=(path,alt)=>({src:WP.assetSrc(path),alt:path?alt:'',name:path?path.split('/').pop():''});
-    const item=x=>({id:x.id,x:x.x,y:x.y,name:x.name,description:x.description||'',photo:photo(x.image,x.name)});
+    const item=x=>({id:x.id,x:x.x,y:x.y,name:x.name,description:x.description||'',photo:photo(x.image,x.name),card_back:photo(x.card_back||'',x.name+' (description card)')});
     const days=p.itinerary||[], h=p.hotel||{};
     return {map:photo(p.map,"Destination map"),description:p.description||'',cover:photo(p.cover,'Cover image of '+p.nation),
       included:inclusions.slice(),hotel:{name:h.name||days.map(d=>d.hotel).find(Boolean)||'',photo:photo(h.image,h.name||'Hotel photo'),caption:h.caption||''},
@@ -117,7 +117,7 @@ function start(){
   const button=(label,action,attrs='',cls='')=>'<button type="button" class="btn '+cls+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';
   function photoField(label,path){
     const p=get(path)||blankPhoto();
-    if(path==='cover'||path==='hotel.photo'||((path.startsWith('places.')||path.startsWith('delicacies.'))&&path.endsWith('.photo'))){
+    if(path==='cover'||path==='hotel.photo'||((path.startsWith('places.')||path.startsWith('delicacies.'))&&(path.endsWith('.photo')||path.endsWith('.card_back')))){
       return '<div class="wizard-section"><h3>'+esc(label)+'</h3><div class="wizard-cover-picture">'+
         (p.src?'<img alt="" src="'+esc(p.src)+'">':icon('box'))+
         '<div class="wizard-cover-actions">'+
@@ -216,7 +216,8 @@ function start(){
         reorderButtons(kind,i,a.length)+'</div>'+
         '<div class="wizard-basics-columns"><div class="wizard-basics-fields">'+
           field('Name',kind+'.'+i+'.name')+field('Description',kind+'.'+i+'.description',{area:true,max:300})+
-          '</div><div class="wizard-basics-cover">'+photoField('Photo',kind+'.'+i+'.photo')+'</div></div></article>').join('')+
+          '</div><div class="wizard-basics-cover">'+photoField('Photo',kind+'.'+i+'.photo')+
+          (place?'':photoField('Card Back (flip side)',kind+'.'+i+'.card_back'))+'</div></div></article>').join('')+
       (place?'':button(icon('plus')+' Add '+singular,'add','data-kind="'+kind+'"'+(a.length>=4?' disabled':'')));
   }
   let repeatOpen=false, repeat={start:'',frequency:'week',weekday:'',count:'4'};
@@ -378,7 +379,7 @@ function start(){
       active:data.catalogStatus==='active'&&!data.archived,
       departures:data.departures.filter(d=>validDate(d.start)).map(d=>({id:d.id||0,start:d.start,seats:+d.seats||0})),
       itinerary:data.itinerary.map(d=>({title:(d.title||'').trim(),description:(d.description||'').trim(),hotel:d.noOvernight?'':(d.hotel||'').trim()})),
-      map:imagePath({photo:data.map}),places:data.places.map(p=>({...packItem(p),x:p.x,y:p.y})),delicacies:data.delicacies.map(packItem),
+      map:imagePath({photo:data.map}),places:data.places.map(p=>({...packItem(p),x:p.x,y:p.y})),delicacies:data.delicacies.map(d=>({...packItem(d),card_back:imagePath({photo:d.card_back})})),
       cover:imagePath({photo:data.cover}),
       hotel:{name:(data.hotel.name||'').trim(),caption:(data.hotel.caption||'').trim(),image:imagePath({photo:data.hotel.photo})}};
     if(galleryLoaded)payload.gallery=data.gallery.filter(g=>g.photo.src).map(g=>({id:g.id||0,image:imagePath(g),caption:(g.caption||'').trim()}));

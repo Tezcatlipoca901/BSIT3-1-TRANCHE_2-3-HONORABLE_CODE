@@ -257,10 +257,11 @@
         var front = li.querySelector('.dish-flip__front'), back = li.querySelector('.dish-flip__back img');
         if (dish.image && !sameImage(front, dish.image)) {
           if (front) front.src = src(dish.image);
-          if (back) back.src = src(dish.image);
+          // Use the description card image for the back if available, otherwise use front image
+          if (back) back.src = src(dish.card_back || dish.image);
         }
         if (front) front.alt = dish.name;
-        if (back) back.alt = dish.name;
+        if (back) back.alt = dish.name + ' - Description';
         setText('.dish-flip__label', li, dish.name);
       });
       list.querySelectorAll(':scope > li').forEach(function (li, i) { if (i >= p.delicacies.length) li.remove(); });
