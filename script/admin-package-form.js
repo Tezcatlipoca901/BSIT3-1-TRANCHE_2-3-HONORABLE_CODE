@@ -10,7 +10,7 @@ function start(){
   if(id&&!existing){location.replace(listUrl);return;}
   const names=['Basics','Itinerary','Places to Explore','Local Delicacies','Gallery','Price and Departures','Review and Publish'];
   const GALLERY=4, PRICE=5, REVIEW=6;   // step numbers
-  const GALLERY_MAX=12;                 // same limit as api/admin.php
+  const GALLERY_MAX=6;                  // same limit as api/admin.php
   const inclusions=['Regional transport','Stays','Selected meals','Attraction passes'];
   const clone=x=>JSON.parse(JSON.stringify(x));
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -426,7 +426,7 @@ function start(){
     }
     if(t.hasAttribute('data-gallery-add')){   // several photos at once, added in the order picked
       const room=GALLERY_MAX-data.gallery.length, files=[...t.files].slice(0,Math.max(0,room));
-      if(t.files.length>room)notice('Only '+room+' more photo'+(room===1?'':'s')+' fit (up to '+GALLERY_MAX+').');
+      if(t.files.length>room)notice('Only '+room+' more photo'+(room===1?' fits':'s fit')+' (up to '+GALLERY_MAX+').');
       if(!files.length)return;
       pendingImages++;
       Promise.allSettled(files.map(f=>readImage(f,1200))).then(results=>{

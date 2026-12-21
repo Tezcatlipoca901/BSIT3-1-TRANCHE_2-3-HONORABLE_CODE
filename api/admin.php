@@ -31,7 +31,7 @@
 /* Bookings that hold seats: confirmed, or pending and still before the payment deadline (b = bookings, i = invoices). */
 const HOLDS_SEATS = "(b.status = 'confirmed' OR (b.status = 'pending' AND i.payment_due_at >= NOW()))";
 /* Most photos one package gallery can hold (the nation page carousel). */
-const GALLERY_MAX = 12;
+const GALLERY_MAX = 6;
 
 require __DIR__ . '/_bootstrap.php';
 
