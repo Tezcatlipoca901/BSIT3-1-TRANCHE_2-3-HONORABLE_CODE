@@ -45,19 +45,8 @@
   function setupNationAssets(nationName) {
     var lower = nationName.toLowerCase();
     
-    // Nation-specific map configurations (from original HTML files)
-    var mapConfigs = {
-      'mondstadt': { w: 2287, h: 1286, pin: '1.8%' },
-      'liyue': { w: 2287, h: 1286, pin: '1.8%' },
-      'inazuma': { w: 2287, h: 1286, pin: '1.8%' },
-      'sumeru': { w: 2287, h: 1286, pin: '1.8%' },
-      'natlan': { w: 2287, h: 1286, pin: '1.8%' },
-      'fontaine': { w: 2287, h: 1286, pin: '1.8%' },
-      'snezhnaya': { w: 2287, h: 2286, pin: '1.75%' }
-    };
-    
-    var mapConfig = mapConfigs[lower] || { w: 2287, h: 1286, pin: '1.8%' };
-    
+    const builtIn = ['mondstadt','liyue','inazuma','sumeru','natlan','fontaine','snezhnaya'].includes(lower);
+
     // Update page title
     document.title = nationName + ' | WaypointGO';
     var pageTitle = document.getElementById('page-title');
@@ -72,21 +61,18 @@
     // Set up CSS custom properties for backgrounds with proper capitalization
     var heroImageName = lower === 'liyue' ? 'Liyue' : lower;
     var styleEl = document.getElementById('dynamic-styles') || document.querySelector('head style');
-    if (styleEl) {
+    if (styleEl && builtIn) {
       var styles = ':root {\n' +
         '  --hero-bg: url("../assets/' + heroImageName + ' hero section v2.png");\n' +
         '  --cta-bg: url("../assets/' + heroImageName + ' footer v2.png");\n' +
-        '  --map-bg: url("../assets/' + lower + '/map.png");\n' +
-        '  --map-w: ' + mapConfig.w + ';\n' +
-        '  --map-h: ' + mapConfig.h + ';\n' +
-        '  --pin-w: ' + mapConfig.pin + ';\n' +
         '}';
       styleEl.textContent = styles;
     }
 
     // Update menu emblem
     var emblem = document.getElementById('menu-emblem') || document.querySelector('.menu__emblem');
-    if (emblem) {
+    if (emblem && !builtIn) emblem.src = '../assets/logo-mark.png';
+    if (emblem && builtIn) {
       emblem.src = '../assets/' + lower + '/emblem.png';
       emblem.onerror = function() { this.src = '../assets/logo-mark.png'; };
     }
@@ -101,26 +87,8 @@
     var ctaNation = document.getElementById('cta-nation') || document.querySelector('.cta__title em');
     if (ctaNation) ctaNation.textContent = nationName;
 
-    // Update spot radio button names to prevent conflicts
-    var spotRadios = document.querySelectorAll('.spots__radio');
-    spotRadios.forEach(function(radio) {
-      radio.name = 'spot-' + lower;
-    });
-
-    // Set default images for spots (will be replaced by actual data)
-    document.querySelectorAll('.spot__photo').forEach(function(img, i) {
-      if (!img.src || img.src.endsWith('/') || img.src.includes('spot-1.jpg') || img.src.includes('spot-2.jpg') || img.src.includes('spot-3.jpg')) {
-        img.src = '../assets/' + lower + '/spot-' + (i + 1) + '.jpg';
-        img.onerror = function() { 
-          this.style.opacity = '0.3';
-          this.alt = 'Image not available';
-        };
-      }
-    });
-
-    // Set default hotel image
     var hotelImg = document.getElementById('hotel-image') || document.querySelector('.itinerary__photo img');
-    if (hotelImg && (!hotelImg.src || hotelImg.src.endsWith('/') || hotelImg.src.includes('itinerary.jpg'))) {
+    if (builtIn && hotelImg && (!hotelImg.src || hotelImg.src.endsWith('/') || hotelImg.src.includes('itinerary.jpg'))) {
       hotelImg.src = '../assets/' + lower + '/itinerary.jpg';
       hotelImg.onerror = function() {
         this.style.opacity = '0.3';
@@ -167,12 +135,74 @@
   function setText(sel, root, text) { var el = (root || document).querySelector(sel); if (el && text) el.textContent = text; }
   function sameImage(img, path) { return img && decodeURIComponent(img.getAttribute('src') || '').replace(/^\.\.\//, '') === path; }
 
+  function renderStops(p) {
+    const section = document.querySelector('.spots');
+    if (!section || !p.map || !p.places.length) return;
+    const zoom = section.querySelector('.spots__zoom');
+    const track = section.querySelector('.spots__track');
+    const prev = section.querySelector('.spot-arrow--prev');
+    const next = section.querySelector('.spot-arrow--next');
+    const map = new Image();
+    map.onload = () => {
+      zoom.style.setProperty('--map-w', map.naturalWidth);
+      zoom.style.setProperty('--map-h', map.naturalHeight);
+      section.style.setProperty('--map-bg', 'url("' + map.src + '")');
+    };
+    map.src = src(p.map);
+    const pins = p.places.map((place, i) => {
+      const pin = new Image();
+      pin.className = 'spots__pin';
+      pin.alt = '';
+      pin.src = '../assets/Waypoint.png';
+      pin.style.setProperty('--x', place.x);
+      pin.style.setProperty('--y', place.y);
+      zoom.append(pin);
+      const parts = /^(.*?)\s*\((.*)\)\s*$/.exec(place.name);
+      const card = document.createElement('article');
+      card.className = 'spot';
+      card.id = 'spot-' + (i + 1);
+      card.innerHTML = '<h2 class="spot__title"></h2><p class="spot__region"></p>' +
+        '<img class="spot__photo" alt=""><p class="spot__caption"></p>';
+      setText('.spot__title', card, parts ? parts[1] : place.name);
+      if (parts) setText('.spot__region', card, parts[2]);
+      setText('.spot__caption', card, place.description);
+      if (place.image) card.querySelector('img').src = src(place.image);
+      track.append(card);
+      return pin;
+    });
+    let index = 0;
+    function focus(i) {
+      index = i;
+      const place = p.places[i];
+      zoom.style.setProperty('--px', place.x);
+      zoom.style.setProperty('--py', place.y);
+      track.style.transform = 'translateX(calc(var(--step) * ' + -i + '))';
+      pins.forEach((pin, j) => {
+        pin.classList.toggle('current', i === j);
+        track.children[j].setAttribute('aria-hidden', String(i !== j));
+      });
+      prev.disabled = i === 0;
+      next.disabled = i === pins.length - 1;
+      [prev, next].forEach(btn => btn.classList.toggle('is-off', btn.disabled));
+    }
+    prev.onclick = () => focus(index - 1);
+    next.onclick = () => focus(index + 1);
+    if (pins.length > 1) section.querySelector('.spots__nav').style.display = 'block';
+    focus(0);
+    section.hidden = false;
+  }
+
   WPGApi.get('catalog.php?action=package&nation=' + encodeURIComponent(nation)).then(function (r) {
     var p = r.package;
 
     // Setup gallery first (before other sections)
     setupGallery(p);
 
+    if (p.cover && !document.getElementById('dynamic-styles')?.textContent.includes('--hero-bg: url(')) {
+      const cover = 'url("' + src(p.cover) + '")';
+      document.documentElement.style.setProperty('--hero-bg', cover);
+      document.documentElement.style.setProperty('--cta-bg', cover);
+    }
     /* Hero */
     setText('.hero__tag', null, p.tagline);
     setText('.hero__desc', null, p.description);
@@ -187,20 +217,7 @@
     var ctaDur = document.getElementById('cta-duration');
     if (ctaDur) ctaDur.innerHTML = '<img src="../assets/icon-time.png" alt="">' + p.days + ' Days / ' + p.nights + ' Nights';
 
-    /* Map spots: the page layout has three. Stop names are stored as "Name (Region)". */
-    var spots = document.querySelector('.spots');
-    document.querySelectorAll('.spot').forEach(function (el, i) {
-      var s = p.places[i];
-      if (!s) return;
-      var m = /^(.*?)\s*\((.*)\)\s*$/.exec(s.name), name = m ? m[1] : s.name, region = m ? m[2] : '';
-      setText('.spot__title', el, name);
-      var reg = el.querySelector('.spot__region');
-      if (reg) reg.textContent = region;
-      var img = el.querySelector('.spot__photo');
-      if (img && s.image) { img.src = src(s.image); img.alt = name + (region ? ', ' + region : ''); }
-      setText('.spot__caption', el, s.description);
-      if (spots) { spots.style.setProperty('--p' + (i + 1) + 'x', s.x); spots.style.setProperty('--p' + (i + 1) + 'y', s.y); }
-    });
+    renderStops(p);
 
     /* Hotel box beside the itinerary */
     var fig = document.querySelector('.itinerary__photo');

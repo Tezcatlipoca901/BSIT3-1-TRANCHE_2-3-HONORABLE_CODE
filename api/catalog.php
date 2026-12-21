@@ -61,13 +61,14 @@ switch (action()) {
             'price'       => (float)$p['price_per_person'],
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
+            'map'         => $p['map_image_path'],
             'cover'       => package_images($p)['cover'],
             'hotel'       => package_images($p)['hotel'],
             'itinerary'   => q('SELECT day_number AS day, title, description, overnight_hotel AS hotel FROM itinerary_days
                                  WHERE package_id = ? ORDER BY day_number', [$id])->fetchAll(),
             'places'      => array_map(fn($s) => $s + ['x' => (float)$s['map_x'] / 100, 'y' => (float)$s['map_y'] / 100],
                                  q('SELECT stop_name AS name, description, image_path AS image, map_x, map_y FROM featured_stops
-                                     WHERE package_id = ? ORDER BY stop_id', [$id])->fetchAll()),
+                                     WHERE package_id = ? ORDER BY display_order, stop_id', [$id])->fetchAll()),
             'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image FROM delicacies
                                  WHERE package_id = ? ORDER BY delicacy_id', [$id])->fetchAll(),
             // A gallery holds up to 6 photos (GALLERY_MAX in admin.php); only the first 6 are ever shown.

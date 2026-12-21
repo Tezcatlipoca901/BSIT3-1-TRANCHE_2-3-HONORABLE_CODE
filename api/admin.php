@@ -157,6 +157,7 @@ function package_rows(): array
             'days'        => (int)$p['duration_days'],
             'nights'      => (int)$p['duration_nights'],
             'active'      => (bool)$p['is_active'],
+            'map'         => $p['map_image_path'],
             'cover'       => package_images($p)['cover'],
             'hotel'       => package_images($p)['hotel'],
             'departures'  => [], 'itinerary' => [], 'places' => [], 'delicacies' => [], 'gallery' => [],
@@ -180,9 +181,9 @@ function package_rows(): array
             'title' => $d['title'], 'description' => $d['description'], 'hotel' => (string)$d['overnight_hotel'],
         ];
     }
-    foreach (q('SELECT * FROM featured_stops ORDER BY package_id, stop_id') as $s) {
+    foreach (q('SELECT * FROM featured_stops ORDER BY package_id, display_order, stop_id') as $s) {
         $pkgs[(int)$s['package_id']]['places'][] = [
-            'id' => (int)$s['stop_id'], 'name' => $s['stop_name'], 'description' => $s['description'], 'image' => $s['image_path'],
+            'id' => (int)$s['stop_id'], 'x' => (float)$s['map_x'], 'y' => (float)$s['map_y'], 'name' => $s['stop_name'], 'description' => $s['description'], 'image' => $s['image_path'],
         ];
     }
     foreach (q('SELECT * FROM delicacies ORDER BY package_id, delicacy_id') as $s) {
@@ -260,12 +261,16 @@ function save_items(int $pkgId, array $items, string $table, string $idCol, stri
         if ($id && q("SELECT 1 FROM $table WHERE $idCol = ? AND package_id = ?", [$id, $pkgId])->fetchColumn()) {
             q("UPDATE $table SET $nameCol = ?, description = ?, image_path = ? WHERE $idCol = ?", [$name, $desc, $img, $id]);
         } elseif ($table === 'featured_stops') {
-            q('INSERT INTO featured_stops (package_id, stop_name, description, image_path, map_x, map_y) VALUES (?, ?, ?, ?, 50, 50)',
-              [$pkgId, $name, $desc, $img]);
+            q('INSERT INTO featured_stops (package_id, stop_name, description, image_path, map_x, map_y) VALUES (?, ?, ?, ?, ?, ?)',
+              [$pkgId, $name, $desc, $img, $it['x'], $it['y']]);
             $id = (int)db()->lastInsertId();
         } else {
             q('INSERT INTO delicacies (package_id, dish_name, description, image_path) VALUES (?, ?, ?, ?)', [$pkgId, $name, $desc, $img]);
             $id = (int)db()->lastInsertId();
+        }
+        if ($table === 'featured_stops') {
+            q('UPDATE featured_stops SET map_x = ?, map_y = ?, display_order = ? WHERE package_id = ? AND stop_id = ?',
+              [$it['x'], $it['y'], count($keep), $pkgId, $id]);
         }
         $keep[] = $id;
     }
@@ -344,6 +349,20 @@ switch ($act) {
         if (count($deps) > 200 || count($days_in) > 30 || count($places) > 4 || count($dishes) > 4) fail('Too many items.');
         if ($gallery !== null && count($gallery) > GALLERY_MAX)   fail('A gallery can have up to ' . GALLERY_MAX . ' photos.');
 
+        $map = (string)($in['map'] ?? '');
+        if ($active && (!$map || !$places)) fail('Add a map and at least one waypoint before publishing.');
+        foreach ($places as $place) {
+            if (!$map || !trim((string)($place['name'] ?? ''))) fail('Add a map and name every waypoint.');
+            foreach (['x', 'y'] as $axis) {
+                $value = $place[$axis] ?? null;
+                if (!is_numeric($value) || $value < 0 || $value > 100) fail('Position every waypoint on the map.');
+            }
+        }
+        if ($map !== '') {
+            $map = save_photo($map);
+            if (!$map || !@getimagesize(dirname(__DIR__) . '/' . $map)) fail('Choose a valid map image.');
+        }
+
         // Check every departure before touching the database.
         $clean = [];
         foreach ($deps as $d) {
@@ -394,6 +413,8 @@ switch ($act) {
                    $null($hName), $null($hImage), $null($hCap), $admin['user_id']]);
                 $pkgId = (int)$pdo->lastInsertId();
             }
+
+            if ($map !== '') q('UPDATE tour_packages SET map_image_path = ? WHERE package_id = ?', [$map, $pkgId]);
 
             // Departures: update the ones kept, add new ones, remove upcoming ones that were taken off the list.
             $existing = [];
@@ -473,6 +494,10 @@ switch ($act) {
         $id = int_in($in, 'package_id');
         $nation = q('SELECT nation_name FROM tour_packages WHERE package_id = ?', [$id])->fetchColumn();
         if ($nation === false) fail('Package not found.', 404);
+        if (!empty($in['active']) && !q('SELECT 1 FROM tour_packages p JOIN featured_stops s USING (package_id)
+            WHERE p.package_id = ? AND p.map_image_path IS NOT NULL LIMIT 1', [$id])->fetchColumn()) {
+            fail('Add a map and at least one waypoint before publishing.');
+        }
         q('UPDATE tour_packages SET is_active = ?, updated_by = ? WHERE package_id = ?', [!empty($in['active']) ? 1 : 0, $admin['user_id'], $id]);
         log_activity($admin, 'package', 'Changed package status', $nation,
                      !empty($in['active']) ? 'Package made active' : 'Package made inactive', 'package', $id, $in);
