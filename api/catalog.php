@@ -70,8 +70,9 @@ switch (action()) {
                                      WHERE package_id = ? ORDER BY stop_id', [$id])->fetchAll()),
             'delicacies'  => q('SELECT dish_name AS name, description, image_path AS image FROM delicacies
                                  WHERE package_id = ? ORDER BY delicacy_id', [$id])->fetchAll(),
+            // A gallery holds up to 6 photos (GALLERY_MAX in admin.php); only the first 6 are ever shown.
             'gallery'     => q('SELECT image_path AS image, caption FROM gallery_images
-                                 WHERE package_id = ? ORDER BY display_order, gallery_image_id', [$id])->fetchAll(),
+                                 WHERE package_id = ? ORDER BY display_order, gallery_image_id LIMIT 6', [$id])->fetchAll(),
         ]]);
 
     default:
