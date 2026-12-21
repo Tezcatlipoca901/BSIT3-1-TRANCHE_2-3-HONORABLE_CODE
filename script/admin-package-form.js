@@ -185,7 +185,12 @@ function start(){
         '<input type="file" accept="image/png,image/jpeg" hidden data-upload="gallery.'+i+'.photo">'+
         field('Caption (also read by screen readers)','gallery.'+i+'.caption',{max:150})+'</article>').join('')+'</div>':
         '<p class="wizard-banner">No photos yet. The gallery on the nation page stays empty until you add some.</p>')+
-      button(icon('plus')+' Add photos','add','data-kind="gallery"'+(a.length>=GALLERY_MAX?' disabled':''))+
+      // Full gallery: say why "Add photos" is turned off (or how many to remove, if an older save has more).
+      (a.length>GALLERY_MAX?'<p class="wizard-banner" role="status">This gallery has '+a.length+' photos, but a package can have only '+GALLERY_MAX+
+        '. Remove '+(a.length-GALLERY_MAX)+' photo'+(a.length-GALLERY_MAX===1?'':'s')+' before saving.</p>':
+       a.length===GALLERY_MAX?'<p class="wizard-banner" role="status">You can’t add any more photos. A gallery can have up to '+GALLERY_MAX+
+        ' photos. Remove a photo first if you want to add a different one.</p>':'')+
+      button(icon('plus')+' Add photos','add','data-kind="gallery"'+(a.length>=GALLERY_MAX?' disabled title="The gallery is full ('+GALLERY_MAX+' photos)"':''))+
       '<input type="file" accept="image/png,image/jpeg" multiple hidden data-gallery-add>';
   }
   function priceStep(){
