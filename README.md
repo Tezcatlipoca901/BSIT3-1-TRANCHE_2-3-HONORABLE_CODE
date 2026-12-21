@@ -84,7 +84,10 @@ When someone adds a file to `database/migrations/`, update your database in one 
   mysql -uroot -p waypointgo < database/migrations/003_activity_log.sql
   mysql -uroot -p waypointgo < database/migrations/004_booking_fixes.sql
   mysql -uroot -p waypointgo < database/migrations/005_inquiry_log.sql
+  mysql -uroot -p waypointgo < database/migrations/006_gallery_images.sql
   ```
+
+  If the photo gallery on a nation page is empty, you are missing `006`.
 
   All of them are safe to run again if you are not sure which ones you already ran. Always run them in
   number order: `004` replaces procedures that `002` created.
