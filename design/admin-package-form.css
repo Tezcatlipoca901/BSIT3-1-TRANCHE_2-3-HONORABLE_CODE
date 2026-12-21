@@ -72,6 +72,7 @@
 .wizard-reorder-actions .btn{width:32px;height:32px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--muted)}
 .wizard-reorder-actions .btn:hover:not(:disabled){background:#eef2f6;color:var(--navy)}
 .wizard-reorder-actions .btn:disabled{opacity:.35;cursor:default}
+.wizard-content > .btn:disabled{opacity:.5;cursor:not-allowed}   /* e.g. "Add photos" when the gallery is full */
 .wizard-reorder-actions .ic{width:18px;height:18px}
 .wizard-up-icon{display:inline-flex;transform:rotate(180deg)}
 .wizard-checklist{display:grid;gap:8px;margin-bottom:20px}
