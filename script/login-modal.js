@@ -377,8 +377,23 @@
     var out = e.target.closest('[data-signout]');   // Sign Out button: end the session, then go home
     if (out) {
       e.preventDefault();
-      out.disabled = true;
-      signOut().then(function () { window.location.replace('home.html'); });
+      var prompt = document.createElement('dialog');
+      prompt.className = 'signout-dialog';
+      prompt.setAttribute('aria-labelledby', 'signout-title');
+      prompt.setAttribute('aria-describedby', 'signout-message');
+      prompt.innerHTML =
+        '<h2 id="signout-title">Sign out?</h2>' +
+        '<p id="signout-message">You will need to sign in again to view your bookings.</p>' +
+        '<form method="dialog"><button value="cancel" autofocus>Cancel</button>' +
+        '<button value="confirm">Sign Out</button></form>';
+      document.body.appendChild(prompt);
+      prompt.addEventListener('close', function () {
+        prompt.remove();
+        if (prompt.returnValue !== 'confirm') return;
+        out.disabled = true;
+        signOut().then(function () { window.location.replace('home.html'); });
+      });
+      prompt.showModal();
       return;
     }
     var opener = e.target.closest('[data-login-open]');
