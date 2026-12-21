@@ -134,22 +134,25 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 }
 .nav-cta:active { transform: scale(.98); transition-duration: .08s; }
 
-/* "Sign In" in the bar: plain bold text at the far right, opens the login pop-up (script/login-modal.js) */
-.nav-signin {
+/* "Sign In" in the bar: plain bold text at the far right, opens the login pop-up (script/login-modal.js).
+   "Sign Out" looks the same and sits left of the profile icon once signed in. */
+.nav-signin, .nav-signout {
   position: absolute; right: 32px; top: 0; height: 92px;
   display: inline-flex; align-items: center; padding: 0 6px;
   background: none; border: 0; cursor: pointer;
   font-family: var(--font-ui); font-weight: 700; font-size: 17px; color: var(--gold);
   transition: transform .25s ease, color .25s ease, text-shadow .25s ease;
 }
-.nav-signin:focus-visible { outline: 2px solid var(--gold); outline-offset: -10px; border-radius: 10px; }
-.nav-signin:focus-visible,
-.nav-signin:active { color: #f3dfb0; }
+.nav-signin:focus-visible, .nav-signout:focus-visible { outline: 2px solid var(--gold); outline-offset: -10px; border-radius: 10px; }
+.nav-signin:focus-visible, .nav-signout:focus-visible,
+.nav-signin:active, .nav-signout:active { color: #f3dfb0; }
 @media (hover: hover) {
-  .nav-signin:hover { transform: translateY(-2px) scale(1.06); color: #f3dfb0; text-shadow: 0 0 10px rgba(220, 192, 138, .85), 0 6px 14px rgba(0, 0, 0, .4); }
+  .nav-signin:hover, .nav-signout:hover { transform: translateY(-2px) scale(1.06); color: #f3dfb0; text-shadow: 0 0 10px rgba(220, 192, 138, .85), 0 6px 14px rgba(0, 0, 0, .4); }
 }
-.nav-signin:active { transform: scale(.98); transition-duration: .08s; }
-@media (prefers-reduced-motion: reduce) { .nav-signin, .nav-signin:hover { transition: none; transform: none; } }
+.nav-signin:active, .nav-signout:active { transform: scale(.98); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .nav-signin, .nav-signin:hover, .nav-signout, .nav-signout:hover { transition: none; transform: none; } }
+.nav-signout { right: 98px; }
+.nav-signout:disabled { opacity: .6; cursor: default; }
 
 /* profile icon: replaces "Sign In" once signed in. Same cream plate + navy ink as "Go to Expedition" so it reads on the dark bar */
 .nav-profile {
@@ -168,7 +171,7 @@ h1, h2, h3, h4, p, figure { margin: 0; }
 .nav-profile:active { transform: scale(.96); transition-duration: .08s; }
 @media (prefers-reduced-motion: reduce) { .nav-profile, .nav-profile:hover { transition: none; transform: none; } }
 /* signed in: the profile icon is narrower than "Sign In", so "Go to Expedition" tucks in closer */
-html.is-signed-in .nav-cta { right: 120px; }
+html.is-signed-in .nav-cta { right: 205px; }   /* signed in: room for "Sign Out" + the profile icon */
 
 @supports (animation-timeline: view()) {
   /* every section/hero publishes a timeline; body shares them so the header can use them */
@@ -192,7 +195,7 @@ html.is-signed-in .nav-cta { right: 120px; }
 
   /* "Sign In" stays out of the hero and appears together with "Go to Expedition"
      (only here, so browsers without scroll-driven animations still show it) */
-  .nav-signin, .nav-profile {
+  .nav-signin, .nav-profile, .nav-signout {
     opacity: 0; visibility: hidden;
     animation: cta-in linear both;
     animation-timeline: --t-home; animation-range: exit 90% exit 100%;
@@ -498,7 +501,7 @@ html.is-signed-in .nav-cta { right: 120px; }
   .site-header { position: fixed; inset: 0 0 auto 0; max-width: none; box-sizing: border-box; height: auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .brand, .site-nav { position: static; height: auto; }
   .nav-cta { position: static; width: 190px; height: 42px; font-size: 15px; }
-  .nav-signin { position: static; height: auto; font-size: 16px; }
+  .nav-signin, .nav-signout { position: static; height: auto; font-size: 16px; }
   .nav-profile { position: static; width: 40px; height: 40px; }
   .nav-profile svg { width: 24px; height: 24px; }
   .brand img { width: 170px; }
@@ -690,6 +693,7 @@ html.is-signed-in .nav-cta { right: 120px; }
   .nav-cta { display: none; }
   .nav-signin { position: absolute; right: 96px; top: 26px; font-size: 16px; }
   .nav-profile { position: absolute; right: 96px; top: 25px; }
+  .nav-signout { display: none; }   /* phones: "Sign Out" is in the Paimon menu */
   .site-nav { display: none; }   /* About Us / Nations / FAQs live in the Paimon menu on phones */
 
   /* ---------- Paimon + page menu (same as the nation pages) ---------- */
@@ -724,6 +728,14 @@ html.is-signed-in .nav-cta { right: 120px; }
     font-size: 0; color: transparent; overflow: hidden;   /* label is baked into the artwork; text stays for screen readers */
   }
   .menu__cta:hover { filter: brightness(1.05); }
+  /* Account links at the bottom of the Paimon menu: "Sign In" for guests, "My Bookings" + "Sign Out" once signed in
+     (login-modal.css hides the ones that don't apply) */
+  .menu__account { position: absolute; left: 6%; right: 6%; top: 82%; margin: 0; transform: translateY(-50%);
+    display: flex; justify-content: center; align-items: center; gap: calc(var(--w) * .07); }
+  .menu__account a, .menu__account button { padding: 4px 2px; background: none; border: 0; cursor: pointer;
+    font-family: var(--font-ui); font-weight: 700; font-size: calc(var(--w) * .058); color: #fff; }
+  .menu__account a:hover, .menu__account button:hover, .menu__account a:focus-visible, .menu__account button:focus-visible { color: var(--gold); outline: 0; }
+  .menu__account button:disabled { opacity: .6; cursor: default; }
 
   .company {
     padding: 92px 0 52px;

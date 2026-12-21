@@ -319,6 +319,15 @@ section {
   /* label is baked into the artwork; text stays for screen readers */
 }
 
+/* Account links at the bottom of the Paimon menu: "Sign In" for guests, "My Bookings" + "Sign Out" once signed in
+   (login-modal.css hides the ones that don't apply) */
+.menu__account { position: absolute; left: 6%; right: 6%; top: 82%; margin: 0; transform: translateY(-50%);
+  display: flex; justify-content: center; align-items: center; gap: calc(var(--w) * .07); }
+.menu__account a, .menu__account button { padding: 4px 2px; background: none; border: 0; cursor: pointer;
+  font-family: var(--font-ui); font-weight: 700; font-size: calc(var(--w) * .058); color: #fff; }
+.menu__account a:hover, .menu__account button:hover, .menu__account a:focus-visible, .menu__account button:focus-visible { color: var(--gold); outline: 0; }
+.menu__account button:disabled { opacity: .6; cursor: default; }
+
 .menu__cta:hover {
   filter: brightness(1.05);
 }

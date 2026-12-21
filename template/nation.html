@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title id="page-title">Nation | WaypointGO</title>
   <link rel="icon" href="../assets/logo-mark.png">
-  <link rel="stylesheet" href="../design/nations.css?v=4">
+  <link rel="stylesheet" href="../design/nations.css?v=5">
   <link rel="stylesheet" href="../design/login-modal.css?v=4">
   <style id="dynamic-styles">
     /* Dynamic styles will be injected by JavaScript based on nation */
@@ -35,6 +35,11 @@
         <li><a href="#delicacies"><img src="../assets/menu-delicacies.png" alt=""><span>Delicacies</span></a></li>
       </ul>
       <a class="menu__cta" href="home.html#nations">Go to Expedition</a>
+      <p class="menu__account">
+        <button type="button" data-login-open data-auth="guest">Sign In</button>
+        <a href="profile.html" data-auth="user">My Bookings</a>
+        <button type="button" data-signout data-auth="user">Sign Out</button>
+      </p>
     </nav>
   </header>
 
